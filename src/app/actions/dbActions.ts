@@ -186,8 +186,8 @@ export async function initDatabaseTables() {
           ('AST-4002', 'Focus Room 102', 'Space', 'ROOM-102', 'HQ - Floor 1', 'Fair', 'Available', '2023-05-01', '2026-04-15'),
           ('AST-1003', 'iPad Pro 12.9"', 'Hardware', 'DMPX88DDKD', 'HQ - Floor 3', 'Fair', 'Maintenance', '2025-01-10', '2026-07-10')
       `;
-      await sql`UPDATE assets SET assigned_to = 'Sarah Jenkins', assigned_email = 'sarah.j@company.com' WHERE id = 'AST-1002'`;
-      await sql`UPDATE assets SET assigned_to = 'David Chen', assigned_email = 'david.c@company.com' WHERE id = 'AST-2001'`;
+      await sql`UPDATE assets SET assigned_to = 'Priya Patel', assigned_email = 'priya.p@company.com' WHERE id = 'AST-1002'`;
+      await sql`UPDATE assets SET assigned_to = 'Aarav Sharma', assigned_email = 'aarav.s@company.com' WHERE id = 'AST-2001'`;
     }
 
     // Seed default org if empty
@@ -205,8 +205,8 @@ export async function initDatabaseTables() {
       await sql`
         INSERT INTO bookings (id, resource_id, resource_name, resource_category, requested_by, requested_by_email, booking_date, start_time, end_time, status, purpose)
         VALUES 
-          ('BKG-2001', 'AST-3001', 'Tesla Model Y (Fleet #4)', 'Vehicle', 'Elena Rostova', 'elena.r@company.com', '2026-07-14', '09:00', '17:00', 'Approved', 'Client site visits'),
-          ('BKG-2002', 'AST-4001', 'Boardroom Delta', 'Space', 'Marcus Vance', 'marcus.v@company.com', '2026-07-13', '14:00', '15:30', 'Pending', 'Q3 Project Review')
+          ('BKG-2001', 'AST-3001', 'Tesla Model Y (Fleet #4)', 'Vehicle', 'Ananya Nair', 'ananya.n@company.com', '2026-07-14', '09:00', '17:00', 'Approved', 'Client site visits'),
+          ('BKG-2002', 'AST-4001', 'Boardroom Delta', 'Space', 'Rahul Verma', 'rahul.v@company.com', '2026-07-13', '14:00', '15:30', 'Pending', 'Q3 Project Review')
       `;
     }
 
@@ -215,7 +215,7 @@ export async function initDatabaseTables() {
     if (Number(ticketCountResult[0].count) === 0) {
       await sql`
         INSERT INTO maintenance_tickets (id, asset_id, asset_name, reported_by, reported_date, issue_description, priority, status, cost_estimate)
-        VALUES ('TKT-3001', 'AST-1003', 'iPad Pro 12.9"', 'Alex Wong', '2026-07-10', 'Battery drains rapidly; drops from 80% to 10% in less than 30 minutes.', 'Medium', 'In Progress', 120)
+        VALUES ('TKT-3001', 'AST-1003', 'iPad Pro 12.9"', 'Vikram Singh', '2026-07-10', 'Battery drains rapidly; drops from 80% to 10% in less than 30 minutes.', 'Medium', 'In Progress', 120)
       `;
     }
 
@@ -229,7 +229,7 @@ export async function initDatabaseTables() {
         status: "Completed",
         checklist: JSON.stringify({
           "AST-1001": { verified: true, condition: "New", notes: "Verified in rack bay 1." },
-          "AST-1002": { verified: true, condition: "Good", notes: "Assigned to Jenkins." }
+          "AST-1002": { verified: true, condition: "Good", notes: "Assigned to Priya Patel." }
         })
       };
       const audit2 = {
@@ -255,11 +255,11 @@ export async function initDatabaseTables() {
       await sql`
         INSERT INTO departments (name, head, parent_dept, status)
         VALUES 
-          ('Engineering', 'Marcus Vance', NULL, 'Active'),
-          ('HR', 'David Chen', NULL, 'Active'),
-          ('Operations', 'Sarah Jenkins', NULL, 'Active'),
-          ('Sales', 'Elena Rostova', NULL, 'Active'),
-          ('Finance', 'Admin User', NULL, 'Active')
+          ('Engineering', 'Rahul Verma', NULL, 'Active'),
+          ('HR', 'Aarav Sharma', NULL, 'Active'),
+          ('Operations', 'Priya Patel', NULL, 'Active'),
+          ('Sales', 'Ananya Nair', NULL, 'Active'),
+          ('Finance', 'Rajesh Gupta', NULL, 'Active')
       `;
     }
 
@@ -282,11 +282,11 @@ export async function initDatabaseTables() {
       await sql`
         INSERT INTO employee_directory (email, name, department, role, status)
         VALUES 
-          ('marcus.v@company.com', 'Marcus Vance', 'Operations', 'Admin', 'Active'),
-          ('sarah.j@company.com', 'Sarah Jenkins', 'Engineering', 'Operations', 'Active'),
-          ('david.c@company.com', 'David Chen', 'HR', 'Employee', 'Active'),
-          ('elena.r@company.com', 'Elena Rostova', 'Sales', 'Employee', 'Active'),
-          ('alex.w@company.com', 'Alex Wong', 'Engineering', 'Employee', 'Active')
+          ('rahul.v@company.com', 'Rahul Verma', 'Operations', 'Admin', 'Active'),
+          ('priya.p@company.com', 'Priya Patel', 'Engineering', 'Operations', 'Active'),
+          ('aarav.s@company.com', 'Aarav Sharma', 'HR', 'Employee', 'Active'),
+          ('ananya.n@company.com', 'Ananya Nair', 'Sales', 'Employee', 'Active'),
+          ('vikram.s@company.com', 'Vikram Singh', 'Engineering', 'Employee', 'Active')
       `;
     }
 

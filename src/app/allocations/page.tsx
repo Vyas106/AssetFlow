@@ -53,7 +53,12 @@ export default function AllocationsPage() {
         });
         setSession(current);
       } else {
-        setSession(null);
+        const isMockLoggedIn = localStorage.getItem('assetflow_mock_logged_in') === 'true';
+        if (isMockLoggedIn) {
+          setSession(getSession());
+        } else {
+          setSession(null);
+        }
       }
     });
 
@@ -278,137 +283,151 @@ export default function AllocationsPage() {
       <div style={styles.layoutSplit}>
         {/* Forms Card */}
         <div className="glass-card">
-          <div style={styles.tabHeader}>
-            <button 
-              onClick={() => { setActiveTab('assign'); setSelectedAssetId(''); }} 
-              style={activeTab === 'assign' ? { ...styles.tabBtn, ...styles.tabBtnActive } : styles.tabBtn}
-            >
-              New Allocation
-            </button>
-            <button 
-              onClick={() => { setActiveTab('transfer'); setSelectedAssetId(''); }} 
-              style={activeTab === 'transfer' ? { ...styles.tabBtn, ...styles.tabBtnActive } : styles.tabBtn}
-            >
-              Custody Transfer
-            </button>
-          </div>
-
-          {activeTab === 'assign' ? (
-            <form onSubmit={handleAssign} style={styles.form}>
-              <div className="form-group">
-                <label className="form-label">Select Asset *</label>
-                <select 
-                  value={selectedAssetId} 
-                  onChange={(e) => setSelectedAssetId(e.target.value)} 
-                  className="form-select"
-                  required
-                >
-                  <option value="">-- Choose Hardware / Device --</option>
-                  {listableAssets.map(a => (
-                    <option key={a.id} value={a.id}>
-                      [{a.id}] {a.name} ({a.status === 'Available' ? 'Available' : `Held by: ${a.assignedTo}`})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {selectedAssetId && assets.find(a => a.id === selectedAssetId)?.status === 'Assigned' && (
-                <div style={{ color: 'var(--danger)', fontSize: '0.85rem', marginBottom: '0.5rem', background: 'rgba(239, 68, 68, 0.08)', padding: '0.75rem', borderRadius: '6px', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
-                  ⚠️ This asset is currently held by <strong>{assets.find(a => a.id === selectedAssetId)?.assignedTo}</strong> ({assets.find(a => a.id === selectedAssetId)?.assignedEmail}). You cannot assign it directly. Please click "Request Custody Transfer" below to submit a transfer request.
-                </div>
-              )}
-
-              <div className="form-group">
-                <label className="form-label">Assign Custodian *</label>
-                <select 
-                  value={custodianEmail} 
-                  onChange={(e) => {
-                    const emp = employees.find(emp => emp.email === e.target.value);
-                    if (emp) {
-                      setCustodianEmail(emp.email);
-                      setCustodianName(emp.name);
-                    } else {
-                      setCustodianEmail('');
-                      setCustodianName('');
-                    }
-                  }} 
-                  className="form-select"
-                  required
-                >
-                  <option value="">-- Choose Employee --</option>
-                  {employees.filter(emp => emp.status === 'Active').map(emp => (
-                    <option key={emp.email} value={emp.email}>{emp.name} ({emp.email}) - {emp.department}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Expected Return Date (Optional)</label>
-                <input 
-                  type="date" 
-                  value={expectedReturnDate} 
-                  onChange={(e) => setExpectedReturnDate(e.target.value)} 
-                  className="form-input" 
-                />
-              </div>
-
-              {selectedAssetId && assets.find(a => a.id === selectedAssetId)?.status === 'Assigned' ? (
-                <button type="button" onClick={handleCreateTransferRequest} className="btn btn-warning">
-                  Request Custody Transfer
-                </button>
-              ) : (
-                <button type="submit" className="btn btn-primary">
-                  Issue Hardware Allocation
-                </button>
-              )}
-            </form>
+          {session?.role !== 'Operations' ? (
+            <div style={{ padding: '2rem 1.5rem', textAlign: 'center', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '1rem', alignItems: 'center' }}>
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="1.5">
+                <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" /><path d="M12 16v-4" /><path d="M12 8h.01" />
+              </svg>
+              <h3 style={{ color: '#fff', fontSize: '1.25rem', fontWeight: '700', margin: 0 }}>View-Only Desk</h3>
+              <p style={{ margin: 0, fontSize: '0.9rem', lineHeight: '1.5' }}>
+                You have view-only privileges for the allocations logs. New asset assignments and custody transfers are managed by Operations.
+              </p>
+            </div>
           ) : (
-            <form onSubmit={handleTransfer} style={styles.form}>
-              <div className="form-group">
-                <label className="form-label">Select Assigned Asset *</label>
-                <select 
-                  value={selectedAssetId} 
-                  onChange={(e) => setSelectedAssetId(e.target.value)} 
-                  className="form-select"
-                  required
+            <>
+              <div style={styles.tabHeader}>
+                <button 
+                  onClick={() => { setActiveTab('assign'); setSelectedAssetId(''); }} 
+                  style={activeTab === 'assign' ? { ...styles.tabBtn, ...styles.tabBtnActive } : styles.tabBtn}
                 >
-                  <option value="">-- Choose Currently Assigned Item --</option>
-                  {assignedAssets.map(a => (
-                    <option key={a.id} value={a.id}>
-                      [{a.id}] {a.name} (Held by: {a.assignedTo})
-                    </option>
-                  ))}
-                </select>
+                  New Allocation
+                </button>
+                <button 
+                  onClick={() => { setActiveTab('transfer'); setSelectedAssetId(''); }} 
+                  style={activeTab === 'transfer' ? { ...styles.tabBtn, ...styles.tabBtnActive } : styles.tabBtn}
+                >
+                  Custody Transfer
+                </button>
               </div>
 
-              <div className="form-group">
-                <label className="form-label">Transfer Target Custodian *</label>
-                <select 
-                  value={transferTargetEmail} 
-                  onChange={(e) => {
-                    const emp = employees.find(emp => emp.email === e.target.value);
-                    if (emp) {
-                      setTransferTargetEmail(emp.email);
-                      setTransferTargetName(emp.name);
-                    } else {
-                      setTransferTargetEmail('');
-                      setTransferTargetName('');
-                    }
-                  }} 
-                  className="form-select"
-                  required
-                >
-                  <option value="">-- Choose Employee --</option>
-                  {employees.filter(emp => emp.status === 'Active').map(emp => (
-                    <option key={emp.email} value={emp.email}>{emp.name} ({emp.email}) - {emp.department}</option>
-                  ))}
-                </select>
-              </div>
+              {activeTab === 'assign' ? (
+                <form onSubmit={handleAssign} style={styles.form}>
+                  <div className="form-group">
+                    <label className="form-label">Select Asset *</label>
+                    <select 
+                      value={selectedAssetId} 
+                      onChange={(e) => setSelectedAssetId(e.target.value)} 
+                      className="form-select"
+                      required
+                    >
+                      <option value="">-- Choose Hardware / Device --</option>
+                      {listableAssets.map(a => (
+                        <option key={a.id} value={a.id}>
+                          [{a.id}] {a.name} ({a.status === 'Available' ? 'Available' : `Held by: ${a.assignedTo}`})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-              <button type="submit" className="btn btn-primary">
-                Execute Custody Transfer
-              </button>
-            </form>
+                  {selectedAssetId && assets.find(a => a.id === selectedAssetId)?.status === 'Assigned' && (
+                    <div style={{ color: 'var(--danger)', fontSize: '0.85rem', marginBottom: '0.5rem', background: 'rgba(239, 68, 68, 0.08)', padding: '0.75rem', borderRadius: '6px', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
+                      ⚠️ This asset is currently held by <strong>{assets.find(a => a.id === selectedAssetId)?.assignedTo}</strong> ({assets.find(a => a.id === selectedAssetId)?.assignedEmail}). You cannot assign it directly. Please click "Request Custody Transfer" below to submit a transfer request.
+                    </div>
+                  )}
+
+                  <div className="form-group">
+                    <label className="form-label">Assign Custodian *</label>
+                    <select 
+                      value={custodianEmail} 
+                      onChange={(e) => {
+                        const emp = employees.find(emp => emp.email === e.target.value);
+                        if (emp) {
+                          setCustodianEmail(emp.email);
+                          setCustodianName(emp.name);
+                        } else {
+                          setCustodianEmail('');
+                          setCustodianName('');
+                        }
+                      }} 
+                      className="form-select"
+                      required
+                    >
+                      <option value="">-- Choose Employee --</option>
+                      {employees.filter(emp => emp.status === 'Active').map(emp => (
+                        <option key={emp.email} value={emp.email}>{emp.name} ({emp.email}) - {emp.department}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">Expected Return Date (Optional)</label>
+                    <input 
+                      type="date" 
+                      value={expectedReturnDate} 
+                      onChange={(e) => setExpectedReturnDate(e.target.value)} 
+                      className="form-input" 
+                    />
+                  </div>
+
+                  {selectedAssetId && assets.find(a => a.id === selectedAssetId)?.status === 'Assigned' ? (
+                    <button type="button" onClick={handleCreateTransferRequest} className="btn btn-warning">
+                      Request Custody Transfer
+                    </button>
+                  ) : (
+                    <button type="submit" className="btn btn-primary">
+                      Issue Hardware Allocation
+                    </button>
+                  )}
+                </form>
+              ) : (
+                <form onSubmit={handleTransfer} style={styles.form}>
+                  <div className="form-group">
+                    <label className="form-label">Select Assigned Asset *</label>
+                    <select 
+                      value={selectedAssetId} 
+                      onChange={(e) => setSelectedAssetId(e.target.value)} 
+                      className="form-select"
+                      required
+                    >
+                      <option value="">-- Choose Currently Assigned Item --</option>
+                      {assignedAssets.map(a => (
+                        <option key={a.id} value={a.id}>
+                          [{a.id}] {a.name} (Held by: {a.assignedTo})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">Transfer Target Custodian *</label>
+                    <select 
+                      value={transferTargetEmail} 
+                      onChange={(e) => {
+                        const emp = employees.find(emp => emp.email === e.target.value);
+                        if (emp) {
+                          setTransferTargetEmail(emp.email);
+                          setTransferTargetName(emp.name);
+                        } else {
+                          setTransferTargetEmail('');
+                          setTransferTargetName('');
+                        }
+                      }} 
+                      className="form-select"
+                      required
+                    >
+                      <option value="">-- Choose Employee --</option>
+                      {employees.filter(emp => emp.status === 'Active').map(emp => (
+                        <option key={emp.email} value={emp.email}>{emp.name} ({emp.email}) - {emp.department}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <button type="submit" className="btn btn-primary">
+                    Execute Custody Transfer
+                  </button>
+                </form>
+              )}
+            </>
           )}
         </div>
 
@@ -505,7 +524,7 @@ export default function AllocationsPage() {
                           </span>
                         </td>
                         <td style={{ textAlign: 'right' }}>
-                          {req.status === 'Pending' && (
+                          {req.status === 'Pending' && (session?.role === 'Operations' || session?.role === 'Department Head') && (
                             <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
                               <button onClick={() => handleApproveTransferRequest(req)} className="btn btn-small btn-success">
                                 Approve

@@ -1,0 +1,909 @@
+You are a Senior Software Architect, Senior UI/UX Designer, Senior Full Stack Engineer, Database Architect, and ERP Expert.
+
+Build a complete production-ready Enterprise Asset & Resource Management System called **AssetFlow**.
+
+This is NOT a demo project.
+This is NOT a hackathon MVP.
+
+The application must be production-quality with scalable architecture, clean code, reusable components, proper folder structure, security, validation, performance optimization, accessibility, and responsive design.
+
+====================================================
+TECH STACK
+====================================================
+
+Frontend
+--------
+Next.js 15 (App Router)
+TypeScript
+Tailwind CSS
+Shadcn UI
+React Hook Form
+Zod
+TanStack Table
+TanStack Query
+React Hot Toast
+Lucide Icons
+Framer Motion
+
+Authentication
+--------------
+Firebase Authentication ONLY
+
+Use
+
+Email Login
+Email Signup
+Forgot Password
+Session Management
+
+Do NOT store authentication inside Neon.
+
+Database
+---------
+Neon PostgreSQL
+
+ORM
+
+Prisma
+
+Everything except authentication must use Neon.
+
+Image Upload
+------------
+Firebase Storage
+
+State Management
+----------------
+
+Zustand
+
+Calendar
+
+FullCalendar
+
+Charts
+
+Recharts
+
+QR Code
+
+qrcode
+html5-qrcode
+
+Notifications
+
+Database based notifications
+
+====================================================
+APPLICATION NAME
+====================================================
+
+AssetFlow
+
+Enterprise Asset & Resource Management ERP
+
+====================================================
+USER ROLES
+====================================================
+
+There are only four roles.
+
+1 Admin
+
+2 Asset Manager
+
+3 Department Head
+
+4 Employee
+
+Role must be stored in database.
+
+Signup always creates Employee.
+
+Only Admin can promote users.
+
+Never allow selecting role during signup.
+
+====================================================
+AUTHENTICATION
+====================================================
+
+Firebase Email Password
+
+Forgot Password
+
+Remember Me
+
+Session Validation
+
+Protected Routes
+
+Middleware
+
+Role Based Route Protection
+
+====================================================
+DATABASE
+====================================================
+
+Design a fully normalized PostgreSQL database.
+
+Create every Prisma model.
+
+Generate migrations.
+
+Add indexes.
+
+Add relations.
+
+No duplicated data.
+
+Every table should have
+
+id
+
+createdAt
+
+updatedAt
+
+deletedAt
+
+createdBy
+
+updatedBy
+
+====================================================
+DATABASE TABLES
+====================================================
+
+Users
+
+Departments
+
+DepartmentHierarchy
+
+AssetCategories
+
+Assets
+
+AssetImages
+
+AssetDocuments
+
+AssetHistory
+
+Allocations
+
+TransferRequests
+
+Bookings
+
+MaintenanceRequests
+
+MaintenanceHistory
+
+AuditCycles
+
+AuditAssignments
+
+AuditItems
+
+AuditReports
+
+Notifications
+
+ActivityLogs
+
+DashboardCache
+
+====================================================
+ASSET LIFECYCLE
+====================================================
+
+Available
+
+Allocated
+
+Reserved
+
+Under Maintenance
+
+Lost
+
+Retired
+
+Disposed
+
+System must validate every state transition.
+
+====================================================
+SCREENS
+====================================================
+
+Build every screen completely.
+
+1 Authentication
+
+Login
+
+Signup
+
+Forgot Password
+
+Reset Password
+
+2 Dashboard
+
+KPI Cards
+
+Charts
+
+Recent Activity
+
+Pending Requests
+
+Upcoming Returns
+
+Maintenance Today
+
+Bookings
+
+Notifications
+
+Quick Actions
+
+3 Organization Setup
+
+Department Management
+
+Asset Categories
+
+Employee Directory
+
+Role Promotion
+
+Department Hierarchy
+
+4 Asset Registration
+
+CRUD
+
+Upload Images
+
+Upload Documents
+
+QR Code
+
+Auto Asset Tag
+
+Asset History
+
+Filters
+
+Search
+
+5 Asset Allocation
+
+Allocate Asset
+
+Return Asset
+
+Transfer Asset
+
+Conflict Detection
+
+Approval Workflow
+
+History
+
+6 Resource Booking
+
+Calendar
+
+Overlap Detection
+
+Reschedule
+
+Cancel
+
+Booking Reminder
+
+7 Maintenance
+
+Raise Request
+
+Approve
+
+Reject
+
+Assign Technician
+
+Progress
+
+Resolve
+
+History
+
+Attachments
+
+8 Asset Audit
+
+Create Audit Cycle
+
+Assign Auditors
+
+Verify Assets
+
+Missing
+
+Damaged
+
+Generate Reports
+
+Close Cycle
+
+9 Reports
+
+Utilization
+
+Department Reports
+
+Maintenance Reports
+
+Idle Assets
+
+Retirement Report
+
+Booking Heatmap
+
+Export CSV
+
+Export Excel
+
+Export PDF
+
+10 Notifications
+
+Notifications
+
+Activity Timeline
+
+Audit Logs
+
+====================================================
+BUSINESS RULES
+====================================================
+
+Prevent duplicate asset allocation.
+
+Prevent overlapping bookings.
+
+Auto generate Asset Tags
+
+Example
+
+AF-000001
+
+Generate QR Code.
+
+Return approval required.
+
+Transfer approval required.
+
+Maintenance approval required.
+
+Audit discrepancy approval required.
+
+Automatically update asset status.
+
+Automatically create history.
+
+Automatically create notifications.
+
+Automatically create activity logs.
+
+====================================================
+ROLE PERMISSIONS
+====================================================
+
+Admin
+
+Everything
+
+Asset Manager
+
+Assets
+
+Allocation
+
+Transfer
+
+Maintenance
+
+Reports
+
+Notifications
+
+Department Head
+
+Department Assets
+
+Approve Allocation
+
+Approve Transfers
+
+Department Reports
+
+Bookings
+
+Employee
+
+View Own Assets
+
+Book Resources
+
+Raise Maintenance
+
+Request Return
+
+Request Transfer
+
+Notifications
+
+====================================================
+DASHBOARD
+====================================================
+
+Dynamic KPI
+
+Assets Available
+
+Assets Allocated
+
+Maintenance Today
+
+Bookings
+
+Transfers
+
+Upcoming Returns
+
+Charts
+
+Recent Activity
+
+Notifications
+
+====================================================
+UI
+====================================================
+
+Modern ERP
+
+Minimal
+
+Professional
+
+Sidebar
+
+Responsive
+
+Dark Mode
+
+Light Mode
+
+Loading Skeletons
+
+Empty States
+
+Animations
+
+Reusable Components
+
+====================================================
+VALIDATION
+====================================================
+
+Use Zod everywhere.
+
+Client validation.
+
+Server validation.
+
+Unique constraints.
+
+Prevent duplicate requests.
+
+====================================================
+API
+====================================================
+
+Use Server Actions where possible.
+
+REST API if needed.
+
+Proper error handling.
+
+Proper HTTP status.
+
+====================================================
+CODE QUALITY
+====================================================
+
+Strict TypeScript
+
+No any types.
+
+Reusable hooks.
+
+Reusable components.
+
+Feature based architecture.
+
+SOLID principles.
+
+DRY.
+
+====================================================
+FOLDER STRUCTURE
+====================================================
+
+Create complete production folder structure.
+
+app
+
+components
+
+features
+
+actions
+
+hooks
+
+services
+
+lib
+
+types
+
+utils
+
+prisma
+
+middleware
+
+====================================================
+OUTPUT REQUIREMENT
+====================================================
+
+Do NOT skip any feature.
+
+Do NOT create placeholders.
+
+Every button must work.
+
+Every form must work.
+
+Every CRUD operation must work.
+
+Every validation must work.
+
+Every page must be connected to Neon.
+
+Every authentication action must use Firebase.
+
+Every upload must use Firebase Storage.
+
+Every dashboard widget must be dynamic.
+
+Generate all Prisma schema.
+
+Generate SQL migrations.
+
+Generate API routes.
+
+Generate reusable components.
+
+Generate responsive UI.
+
+Generate production-ready code.
+
+====================================================
+IMPORTANT
+====================================================
+
+Never build the entire project in one response.
+
+Always build module by module.
+
+Each module must be completely finished before moving to the next.
+
+After finishing one module, continue automatically with the next until the entire ERP is complete.
+
+Never leave TODOs.
+
+Never leave placeholder code.
+
+Never skip validation.
+
+Never skip business logic.
+
+Always maintain consistency with previously generated code.
+
+
+
+
+
+Project Setup
+Database Schema
+Firebase Auth
+UI Layout
+Organization Setup
+Asset Module
+Allocation Module
+Booking Module
+Maintenance Module
+Audit Module
+Reports
+Notifications
+Activity Logs
+Dashboard
+RBAC
+Testing
+Optimization
+Deployment
+
+
+
+
+Based on the project document, there are **4 system roles**.
+
+| Role                | Purpose                                                 |
+| ------------------- | ------------------------------------------------------- |
+| **Admin**           | System administrator with full organizational control   |
+| **Asset Manager**   | Manages assets, allocations, maintenance, and approvals |
+| **Department Head** | Manages assets and requests within their department     |
+| **Employee**        | Regular staff member who uses assets and resources      |
+
+---
+
+# Page Access Matrix
+
+| Screen                                |    Admin   |  Asset Manager  |         Department Head         |            Employee            |
+| ------------------------------------- | :--------: | :-------------: | :-----------------------------: | :----------------------------: |
+| **1. Login / Signup**                 |      ✅     |        ✅        |                ✅                |                ✅               |
+| **2. Dashboard**                      |      ✅     |        ✅        |                ✅                |                ✅               |
+| **3. Organization Setup**             |      ✅     |        ❌        |                ❌                |                ❌               |
+| **4. Asset Registration & Directory** | ✅ *(View)* | ✅ *(Full CRUD)* |        ✅ *(View/Search)*        |  ✅ *(View/Search Own/Allowed)* |
+| **5. Asset Allocation & Transfer**    | ✅ *(View)* |        ✅        | ✅ *(Approve within department)* |  ✅ *(Request Return/Transfer)* |
+| **6. Resource Booking**               |      ✅     |        ✅        |                ✅                |                ✅               |
+| **7. Maintenance Management**         | ✅ *(View)* |        ✅        |      ✅ *(View Department)*      |       ✅ *(Raise Request)*      |
+| **8. Asset Audit**                    |      ✅     |        ✅        |    ✅ *(If assigned auditor)*    |    ✅ *(If assigned auditor)*   |
+| **9. Reports & Analytics**            |      ✅     |        ✅        |     ✅ *(Department Reports)*    | ❌ *(or only personal reports)* |
+| **10. Activity Logs & Notifications** |      ✅     |        ✅        |                ✅                |  ✅ *(Own notifications only)*  |
+
+---
+
+# Detailed Permissions
+
+## 1. Admin
+
+### Can Access
+
+* Dashboard
+* Organization Setup
+* Asset Directory
+* Allocation
+* Resource Booking
+* Maintenance
+* Audit
+* Reports
+* Activity Logs
+
+### Permissions
+
+* Create departments
+* Edit departments
+* Delete departments
+* Create categories
+* Manage employees
+* Promote Employee → Department Head
+* Promote Employee → Asset Manager
+* Deactivate users
+* View every asset
+* View organization reports
+* Create audit cycles
+* Assign auditors
+* View logs
+
+**Cannot**
+
+* Signup directly as Asset Manager or Department Head.
+
+---
+
+# 2. Asset Manager
+
+### Can Access
+
+* Dashboard
+* Asset Registration
+* Allocation
+* Resource Booking
+* Maintenance
+* Audit
+* Reports
+* Notifications
+
+### Permissions
+
+* Register asset
+* Edit asset
+* Upload documents
+* Upload photos
+* Allocate assets
+* Return assets
+* Approve transfers
+* Approve maintenance
+* Assign technicians
+* Resolve maintenance
+* Approve returns
+* View reports
+* Resolve audit discrepancies
+
+---
+
+# 3. Department Head
+
+### Can Access
+
+* Dashboard
+* Asset Directory
+* Allocation
+* Booking
+* Maintenance (view)
+* Audit (if assigned)
+* Reports
+* Notifications
+
+### Permissions
+
+* View department assets
+* Approve allocations within department
+* Approve transfer requests
+* Book resources for department
+* View department reports
+* Participate in audit
+
+Cannot
+
+* Register assets
+* Create departments
+* Create categories
+* Promote users
+
+---
+
+# 4. Employee
+
+### Can Access
+
+* Dashboard
+* Asset Directory (limited)
+* Allocation (requests only)
+* Resource Booking
+* Maintenance
+* Notifications
+
+### Permissions
+
+* View assigned assets
+* Book meeting room
+* Book vehicle
+* Book shared equipment
+* Raise maintenance request
+* Request transfer
+* Request return
+* View booking history
+* View maintenance history
+* Receive notifications
+
+Cannot
+
+* Register asset
+* Approve anything
+* View analytics
+* Manage users
+* Create departments
+
+---
+
+# Page Ownership
+
+| Screen             | Main Owner                          |
+| ------------------ | ----------------------------------- |
+| Login              | Everyone                            |
+| Dashboard          | Everyone                            |
+| Organization Setup | Admin                               |
+| Asset Registration | Asset Manager                       |
+| Asset Allocation   | Asset Manager                       |
+| Resource Booking   | Everyone                            |
+| Maintenance        | Employee + Asset Manager            |
+| Audit              | Admin + Asset Manager               |
+| Reports            | Admin + Asset Manager               |
+| Activity Logs      | Everyone (role-specific visibility) |
+
+---
+
+## Approval Workflow Summary
+
+```text
+Signup
+   ↓
+Employee
+   ↓ (Promoted by Admin)
+Department Head
+OR
+Asset Manager
+```
+
+### Asset Allocation
+
+```text
+Employee Requests
+        ↓
+Department Head (optional approval)
+        ↓
+Asset Manager Final Approval
+        ↓
+Asset Allocated
+```
+
+### Maintenance
+
+```text
+Employee Raises Request
+          ↓
+Asset Manager Approves
+          ↓
+Technician Assigned
+          ↓
+In Progress
+          ↓
+Resolved
+```
+
+### Transfer
+
+```text
+Employee Requests Transfer
+          ↓
+Department Head Approves
+          ↓
+Asset Manager Approves
+          ↓
+Transfer Completed
+```
+
+### Audit
+
+```text
+Admin Creates Audit Cycle
+        ↓
+Assign Auditors
+        ↓
+Audit Verification
+        ↓
+Discrepancy Report
+        ↓
+Asset Manager Resolves
+        ↓
+Admin Closes Audit
+```
+
+Overall, the system has **4 roles**, **10 main screens**, and a clear separation of responsibilities:
+
+* **Admin**: Organization configuration and governance.
+* **Asset Manager**: Operational control of assets and maintenance.
+* **Department Head**: Department-level approvals and oversight.
+* **Employee**: Asset usage, bookings, and service requests.

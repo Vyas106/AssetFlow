@@ -93,8 +93,8 @@ export interface AppNotification {
 
 // Initial Seeds
 const DEFAULT_SESSION: UserSession = {
-  name: "Marcus Vance",
-  email: "marcus.v@company.com",
+  name: "Rahul Verma",
+  email: "rahul.v@company.com",
   role: "Admin",
   department: "Operations"
 };

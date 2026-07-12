@@ -43,7 +43,12 @@ export default function AuditPage() {
         });
         setSession(current);
       } else {
-        setSession(null);
+        const isMockLoggedIn = localStorage.getItem('assetflow_mock_logged_in') === 'true';
+        if (isMockLoggedIn) {
+          setSession(getSession());
+        } else {
+          setSession(null);
+        }
       }
     });
 

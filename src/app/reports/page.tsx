@@ -1,45 +1,118 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
 import { 
   getAssets, 
   getBookings, 
   getTickets, 
+  getSession,
+  initializeFirebaseSession,
   Asset, 
   Booking, 
-  MaintenanceTicket 
+  MaintenanceTicket,
+  UserSession
 } from '@/lib/MockData';
+import { dbGetEmployees, Employee } from '@/app/actions/dbActions';
 
 export default function ReportsPage() {
+  const [session, setSession] = useState<UserSession | null>(null);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [tickets, setTickets] = useState<MaintenanceTicket[]>([]);
+  const [employees, setEmployees] = useState<Employee[]>([]);
 
   useEffect(() => {
-    getAssets().then(setAssets);
-    getBookings().then(setBookings);
-    getTickets().then(setTickets);
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser) {
+        setSession(initializeFirebaseSession({
+          email: firebaseUser.email,
+          displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'User'
+        }));
+      } else {
+        const isMockLoggedIn = localStorage.getItem('assetflow_mock_logged_in') === 'true';
+        if (isMockLoggedIn) {
+          setSession(getSession());
+        } else {
+          setSession(null);
+        }
+      }
+    });
+
+    (async () => {
+      const [allAssets, allBookings, allTickets, allEmployees] = await Promise.all([
+        getAssets(),
+        getBookings(),
+        getTickets(),
+        dbGetEmployees()
+      ]);
+      setEmployees(allEmployees);
+      setAssets(allAssets);
+      setBookings(allBookings);
+      setTickets(allTickets);
+    })();
+
+    return () => unsubscribe();
   }, []);
 
+  const role = session?.role;
+  const dept = session?.department;
+
+  if (role === 'Employee') {
+    return (
+      <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--danger)' }}>
+        <h2>Access Blocked</h2>
+        <p>You must possess Administrator, Manager, or Department Head permissions to view Reports & Analytics.</p>
+      </div>
+    );
+  }
+
+  // Filter datasets based on Department Head status
+  const filteredAssets = assets.filter(asset => {
+    if (role === 'Department Head') {
+      const emp = employees.find(e => e.email.toLowerCase() === asset.assignedEmail?.toLowerCase());
+      return emp?.department === dept;
+    }
+    return true;
+  });
+
+  const filteredTickets = tickets.filter(t => {
+    if (role === 'Department Head') {
+      const asset = assets.find(a => a.id === t.assetId);
+      if (!asset) return false;
+      const emp = employees.find(e => e.email.toLowerCase() === asset.assignedEmail?.toLowerCase());
+      return emp?.department === dept;
+    }
+    return true;
+  });
+
+  const filteredBookings = bookings.filter(b => {
+    if (role === 'Department Head') {
+      const emp = employees.find(e => e.email.toLowerCase() === b.requestedByEmail?.toLowerCase());
+      return emp?.department === dept;
+    }
+    return true;
+  });
+
   // Compute statistics
-  const totalAssets = assets.length || 1;
-  const assignedCount = assets.filter(a => a.status === 'Assigned').length;
-  const reservedCount = assets.filter(a => a.status === 'Reserved').length;
-  const maintCount = assets.filter(a => a.status === 'Maintenance').length;
+  const totalAssets = filteredAssets.length || 1;
+  const assignedCount = filteredAssets.filter(a => a.status === 'Assigned').length;
+  const reservedCount = filteredAssets.filter(a => a.status === 'Reserved').length;
+  const maintCount = filteredAssets.filter(a => a.status === 'Maintenance').length;
 
   const utilizationRate = Math.round(((assignedCount + reservedCount) / totalAssets) * 100);
 
   // Maintenance tickets by category count
-  const ticketsByCategory = tickets.reduce((acc, t) => {
-    const asset = assets.find(a => a.id === t.assetId);
+  const ticketsByCategory = filteredTickets.reduce((acc, t) => {
+    const asset = filteredAssets.find(a => a.id === t.assetId);
     const cat = asset ? asset.category : 'Hardware';
     acc[cat] = (acc[cat] || 0) + 1;
     return acc;
   }, {} as Record<string, number>);
 
   // Find most active and idle assets
-  // Most active based on bookings frequency
-  const bookingFreq = bookings.reduce((acc, b) => {
+  const bookingFreq = filteredBookings.reduce((acc, b) => {
     acc[b.resourceName] = (acc[b.resourceName] || 0) + 1;
     return acc;
   }, {} as Record<string, number>);
@@ -49,11 +122,10 @@ export default function ReportsPage() {
   const activeCount = activeSorted.length > 0 ? activeSorted[0][1] : 2;
 
   // Idle assets: status Available condition Good
-  const idleAssets = assets.filter(a => a.status === 'Available' && a.condition === 'New');
+  const idleAssets = filteredAssets.filter(a => a.status === 'Available' && a.condition === 'New');
   const primaryIdle = idleAssets.length > 0 ? idleAssets[0].name : 'MacBook Pro 16"';
 
-  // Heatmap: Rows represent Days (Mon to Fri), Columns represent Hours (9am, 11am, 1pm, 3pm, 5pm)
-  // Let's seed a mock heatmap grid based on current booking logs
+  // Heatmap data setup
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
   const hours = ['09:00', '11:00', '13:00', '15:00', '17:00'];
   

@@ -41,7 +41,12 @@ export default function MaintenanceKanban() {
         });
         setSession(current);
       } else {
-        setSession(null);
+        const isMockLoggedIn = localStorage.getItem('assetflow_mock_logged_in') === 'true';
+        if (isMockLoggedIn) {
+          setSession(getSession());
+        } else {
+          setSession(null);
+        }
       }
     });
 
@@ -219,7 +224,7 @@ export default function MaintenanceKanban() {
                   <span>Date: {ticket.reportedDate}</span>
                 </div>
                 
-                {session?.role !== 'Employee' && (
+                {session?.role === 'Operations' && (
                   <div style={{ ...styles.cardActions, gap: '0.4rem', marginTop: '1rem' }}>
                     <button onClick={() => moveTicketStatus(ticket.id, 'Approved')} className="btn btn-small btn-success" style={{ flex: 1 }}>
                       Approve
@@ -256,7 +261,7 @@ export default function MaintenanceKanban() {
                   <span>Date: {ticket.reportedDate}</span>
                 </div>
                 
-                {session?.role !== 'Employee' && (
+                {session?.role === 'Operations' && (
                   <div style={{ ...styles.cardActions, marginTop: '1rem' }}>
                     <button onClick={() => handleAssignTechnician(ticket.id)} className="btn btn-small btn-primary" style={{ width: '100%' }}>
                       Assign Technician
@@ -298,7 +303,7 @@ export default function MaintenanceKanban() {
                   <span>Date: {ticket.reportedDate}</span>
                 </div>
                 
-                {session?.role !== 'Employee' && (
+                {session?.role === 'Operations' && (
                   <div style={styles.cardActions}>
                     <button onClick={() => openLogModal(ticket)} style={styles.logBtn}>Log Maint.</button>
                     <button onClick={() => moveTicketStatus(ticket.id, 'Resolved')} style={styles.actionBtn}>
