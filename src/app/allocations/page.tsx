@@ -11,16 +11,16 @@ import {
   initializeFirebaseSession,
   logAction, 
   Asset, 
-  UserSession 
+  UserSession,
+  Employee
 } from '@/lib/MockData';
+import { dbGetEmployees } from '@/app/actions/employeeActions';
 import { 
-  dbGetEmployees, 
-  Employee,
-  dbGetTransferRequests,
-  dbCreateTransferRequest,
+  dbGetTransferRequests, 
+  dbCreateTransferRequest, 
   dbUpdateTransferRequestStatus,
   TransferRequest
-} from '@/app/actions/dbActions';
+} from '@/app/actions/transferActions';
 
 export default function AllocationsPage() {
   const [session, setSession] = useState<UserSession | null>(null);

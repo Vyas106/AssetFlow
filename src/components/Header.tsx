@@ -292,7 +292,7 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: '500',
     color: 'var(--text-secondary)',
     padding: '0.5rem 0.75rem',
-    borderRadius: '8px',
+    borderRadius: '10px',
     transition: 'var(--transition-fast)',
   },
   navLinkActive: {
@@ -504,7 +504,7 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#fff',
     background: 'linear-gradient(135deg, var(--primary), var(--secondary))',
     padding: '0.5rem 1rem',
-    borderRadius: '8px',
+    borderRadius: '10px',
     boxShadow: '0 4px 10px var(--primary-glow)',
     transition: 'var(--transition-fast)',
   }

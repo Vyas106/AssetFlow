@@ -12,23 +12,25 @@ import {
   logAction, 
   OrgConfig, 
   Asset, 
-  UserSession 
+  UserSession,
+  AssetCategoryDetail,
+  Employee
 } from '@/lib/MockData';
 import {
   dbGetDepartments,
   dbSaveDepartment,
   dbDeleteDepartment,
+  Department
+} from '@/app/actions/orgActions';
+import {
   dbGetCategories,
   dbSaveCategory,
   dbDeleteCategory,
   dbGetEmployees,
   dbSaveEmployee,
   dbPromoteEmployee,
-  dbUpdateEmployeeStatus,
-  Department,
-  AssetCategoryDetail,
-  Employee
-} from '@/app/actions/dbActions';
+  dbUpdateEmployeeStatus
+} from '@/app/actions/employeeActions';
 
 export default function OrganizationSetup() {
   const [session, setSession] = useState<UserSession | null>(null);

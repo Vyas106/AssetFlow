@@ -1,95 +1,32 @@
-export type AssetCategory = 'Hardware' | 'Furniture' | 'Vehicle' | 'Space';
-export type AssetStatus = 'Available' | 'Assigned' | 'Reserved' | 'Maintenance' | 'Lost' | 'Retired' | 'Disposed';
-export type AssetCondition = 'New' | 'Good' | 'Fair' | 'Poor';
+export type {
+  AssetCategory,
+  AssetStatus,
+  AssetCondition,
+  Asset,
+  Booking,
+  MaintenanceTicket,
+  ActivityLog,
+  UserRole,
+  UserSession,
+  OrgConfig,
+  AuditCycle,
+  AppNotification,
+  Employee,
+  AssetCategoryDetail
+} from "./types";
 
-export interface Asset {
-  id: string;
-  name: string;
-  category: string;
-  serialNumber: string;
-  location: string;
-  condition: AssetCondition;
-  status: AssetStatus;
-  assignedTo?: string;
-  assignedEmail?: string;
-  purchaseDate: string;
-  lastMaintenance: string;
-  notes?: string;
-  assetTag?: string;
-  acquisitionCost?: number;
-  isBookable?: boolean;
-  expectedReturnDate?: string;
-}
-
-export interface Booking {
-  id: string;
-  resourceId: string;
-  resourceName: string;
-  resourceCategory: string;
-  requestedBy: string;
-  requestedByEmail: string;
-  date: string;
-  startTime: string;
-  endTime: string;
-  status: 'Pending' | 'Approved' | 'Rejected';
-  purpose: string;
-}
-
-export interface MaintenanceTicket {
-  id: string;
-  assetId: string;
-  assetName: string;
-  reportedBy: string;
-  reportedDate: string;
-  issueDescription: string;
-  priority: 'Low' | 'Medium' | 'High';
-  status: 'Pending' | 'Approved' | 'Rejected' | 'In Progress' | 'Resolved';
-  costEstimate?: number;
-  completionDate?: string;
-  notes?: string;
-  technician?: string;
-}
-
-export interface ActivityLog {
-  id: string;
-  timestamp: string;
-  user: string;
-  action: string;
-  details: string;
-  type: 'info' | 'success' | 'warning' | 'danger';
-}
-
-export type UserRole = 'Employee' | 'Operations' | 'Admin' | 'Department Head';
-
-export interface UserSession {
-  name: string;
-  email: string;
-  role: UserRole;
-  department: string;
-}
-
-export interface OrgConfig {
-  companyName: string;
-  departments: string[];
-  allocationLimit: number;
-}
-
-export interface AuditCycle {
-  id: string;
-  name: string;
-  startDate: string;
-  status: 'Active' | 'Completed';
-  checklist: Record<string, { verified: boolean; condition: AssetCondition; notes: string }>; // Keyed by Asset ID
-}
-
-export interface AppNotification {
-  id: string;
-  timestamp: string;
-  title: string;
-  message: string;
-  read: boolean;
-  type: 'info' | 'alert' | 'success';
-}
+import { 
+  Asset, 
+  Booking, 
+  MaintenanceTicket, 
+  ActivityLog, 
+  UserSession, 
+  OrgConfig, 
+  AuditCycle, 
+  AppNotification, 
+  AssetCondition, 
+  UserRole 
+} from "./types";
 
 // Initial Seeds
 const DEFAULT_SESSION: UserSession = {
@@ -209,22 +146,12 @@ export function initializeDatabase() {
   }
 }
 
-import {
-  dbGetAssets,
-  dbSaveAssets,
-  dbGetBookings,
-  dbSaveBookings,
-  dbGetTickets,
-  dbSaveTickets,
-  dbGetLogs,
-  dbSaveLogs,
-  dbGetOrg,
-  dbSaveOrg,
-  dbGetAudits,
-  dbSaveAudits,
-  dbGetNotifications,
-  dbSaveNotifications
-} from "@/app/actions/dbActions";
+import { dbGetAssets, dbSaveAssets } from "@/app/actions/assetActions";
+import { dbGetBookings, dbSaveBookings } from "@/app/actions/bookingActions";
+import { dbGetTickets, dbSaveTickets } from "@/app/actions/ticketActions";
+import { dbGetLogs, dbSaveLogs, dbGetNotifications, dbSaveNotifications } from "@/app/actions/logActions";
+import { dbGetOrg, dbSaveOrg } from "@/app/actions/orgActions";
+import { dbGetAudits, dbSaveAudits } from "@/app/actions/auditActions";
 
 // Data Getters/Setters
 export async function getAssets(): Promise<Asset[]> { 

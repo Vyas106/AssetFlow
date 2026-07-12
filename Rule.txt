@@ -1,0 +1,11 @@
+Refactor the entire project into a clean, scalable, and well-organized architecture.
+
+* Keep every file under **150 lines of code** whenever possible.
+* If a file exceeds this limit, split it into smaller, reusable modules.
+* Extract repeated logic into reusable **components**, **hooks**, **utilities**, **services**, **constants**, **types**, and **helpers**.
+* Organize the project into a proper folder structure with clear separation of concerns.
+* Reuse code instead of duplicating it.
+* Improve readability, maintainability, and scalability without changing any existing functionality.
+* Ensure the codebase follows clean coding principles and best practices.
+* Create additional folders and files wherever needed to keep the project modular and easy to maintain.
+* The final project should be fully organized, modular, and production-ready.

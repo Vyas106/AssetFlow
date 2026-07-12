@@ -15,7 +15,7 @@ import {
   UserRole,
   UserSession
 } from '@/lib/MockData';
-import { dbGetCategories } from '@/app/actions/dbActions';
+import { dbGetCategories } from '@/app/actions/employeeActions';
 
 // Inner component that handles search params
 function AssetsContent() {

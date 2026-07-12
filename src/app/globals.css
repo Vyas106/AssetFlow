@@ -2,18 +2,18 @@
 
 :root {
   /* Colors */
-  --bg-base: #080710;
-  --bg-card: rgba(18, 16, 35, 0.65);
-  --bg-card-hover: rgba(26, 23, 50, 0.85);
-  --border-glass: rgba(255, 255, 255, 0.08);
-  --border-glass-focus: rgba(99, 102, 241, 0.4);
+  --bg-base: #000000;
+  --bg-card: #000000;
+  --bg-card-hover: #000000;
+  --border-glass: rgba(255, 255, 255, 0.15);
+  --border-glass-focus: rgba(37, 99, 235, 0.5);
   
-  --primary: #6366f1;
-  --primary-glow: rgba(99, 102, 241, 0.25);
-  --primary-hover: #4f46e5;
+  --primary: #2563eb;
+  --primary-glow: rgba(37, 99, 235, 0.25);
+  --primary-hover: #1d4ed8;
   
-  --secondary: #a855f7;
-  --secondary-glow: rgba(168, 85, 247, 0.25);
+  --secondary: #1d4ed8;
+  --secondary-glow: rgba(29, 78, 216, 0.25);
   
   --success: #10b981;
   --success-glow: rgba(16, 185, 129, 0.15);
@@ -24,9 +24,9 @@
   --info: #0ea5e9;
   --info-glow: rgba(14, 165, 233, 0.15);
 
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  --text-primary: #ffffff;
+  --text-secondary: #e2e8f0;
+  --text-muted: #94a3b8;
 
   /* Font Families */
   --font-sans: 'Inter', system-ui, sans-serif;
@@ -51,32 +51,6 @@ body {
   min-height: 100vh;
   overflow-x: hidden;
   position: relative;
-}
-
-/* Background Glowing Orbs */
-body::before,
-body::after {
-  content: '';
-  position: absolute;
-  width: 40vw;
-  height: 40vw;
-  border-radius: 50%;
-  z-index: -1;
-  filter: blur(140px);
-  pointer-events: none;
-  opacity: 0.2;
-}
-
-body::before {
-  top: -10%;
-  left: -10%;
-  background: radial-gradient(circle, var(--primary) 0%, transparent 80%);
-}
-
-body::after {
-  bottom: -10%;
-  right: -10%;
-  background: radial-gradient(circle, var(--secondary) 0%, transparent 80%);
 }
 
 /* Typography & Layouts */
@@ -109,20 +83,18 @@ a {
 /* Glassmorphism Styles */
 .glass-card {
   background: var(--bg-card);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-glass);
-  border-radius: 16px;
+  border-radius: 10px;
   padding: 1.5rem;
   transition: var(--transition-smooth);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+  box-shadow: 0 4px 20px 0 rgba(0, 0, 0, 0.8);
 }
 
 .glass-card:hover {
   background: var(--bg-card-hover);
-  border-color: rgba(255, 255, 255, 0.12);
-  transform: translateY(-2px);
-  box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.45);
+  border-color: rgba(255, 255, 255, 0.25);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 24px 0 rgba(0, 0, 0, 0.95);
 }
 
 /* Inputs & Form Controls */
@@ -145,7 +117,7 @@ a {
 .form-textarea {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid var(--border-glass);
-  border-radius: 8px;
+  border-radius: 10px;
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: 0.95rem;
@@ -178,7 +150,7 @@ a {
   font-weight: 600;
   font-size: 0.95rem;
   padding: 0.75rem 1.5rem;
-  border-radius: 8px;
+  border-radius: 10px;
   border: none;
   cursor: pointer;
   transition: var(--transition-smooth);
@@ -222,7 +194,7 @@ a {
   display: inline-flex;
   align-items: center;
   padding: 0.25rem 0.75rem;
-  border-radius: 9999px;
+  border-radius: 10px;
   font-size: 0.8rem;
   font-weight: 600;
   text-transform: uppercase;

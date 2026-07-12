@@ -12,6 +12,7 @@ export default function RegisterPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [selectedRole, setSelectedRole] = useState('Employee');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -25,37 +26,57 @@ export default function RegisterPage() {
     setLoading(true);
     setError('');
 
+    const roleMapping = {
+      'Asset Manager': 'Operations' as const,
+      'Department Head': 'Department Head' as const,
+      'Employee': 'Employee' as const
+    };
+    const dbRole = roleMapping[selectedRole as keyof typeof roleMapping] || 'Employee';
+
     try {
+      // 1. Save in the Neon database first
+      const { dbSaveEmployee } = await import('@/app/actions/employeeActions');
+      await dbSaveEmployee({
+        email: email,
+        name: name,
+        department: 'Engineering',
+        role: dbRole,
+        status: 'Active'
+      });
+
+      // 2. Create Firebase Auth user
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
       
-      // Update display name
       await updateProfile(user, {
         displayName: name
       });
       
-      const { initializeFirebaseSession } = await import('@/lib/MockData');
-      initializeFirebaseSession({
+      const registeredSession = {
+        name: name,
         email: email,
-        displayName: name
-      });
+        role: dbRole,
+        department: 'Engineering'
+      };
+      const { saveSession } = await import('@/lib/MockData');
+      saveSession(registeredSession);
 
-      logAction(email, 'User Register', `Successfully created user profile via Firebase Auth.`, 'success');
+      logAction(email, 'User Register', `Successfully created user profile (${dbRole}) via Firebase Auth.`, 'success');
       router.push('/');
     } catch (err: any) {
       console.error(err);
-      if (err.code === 'auth/network-request-failed' || err.message?.includes('network-request-failed')) {
+      if (err.code === 'auth/network-request-failed' || err.message?.includes('network-request-failed') || err.message?.includes('network')) {
         // Fallback to mock session!
         const fallbackSession = {
           name: name,
           email: email,
-          role: 'Admin' as const, // default role for offline fallback is Admin
+          role: dbRole,
           department: 'Engineering'
         };
         const { saveSession } = await import('@/lib/MockData');
         saveSession(fallbackSession);
         localStorage.setItem('assetflow_mock_logged_in', 'true');
-        logAction(email, 'User Register (Mock Fallback)', `Successfully registered via Mock Session (Firebase offline).`, 'warning');
+        logAction(email, 'User Register (Mock Fallback)', `Successfully registered as ${dbRole} via Mock Session (Firebase offline).`, 'warning');
         router.push('/');
       } else {
         setError(err.message || 'Failed to register account. Please check details.');
@@ -144,6 +165,29 @@ export default function RegisterPage() {
                   className="form-input" 
                   required 
                 />
+              </div>
+
+              <div className="form-group" style={{ marginBottom: '1.25rem' }}>
+                <label className="form-label">Organizational Role</label>
+                <select 
+                  value={selectedRole} 
+                  onChange={(e) => setSelectedRole(e.target.value)}
+                  className="form-input"
+                  style={{
+                    backgroundColor: '#111111',
+                    color: '#ffffff',
+                    border: '1px solid #333333',
+                    borderRadius: '10px',
+                    padding: '0.75rem',
+                    width: '100%',
+                    cursor: 'pointer'
+                  }}
+                  required
+                >
+                  <option value="Employee" style={{ backgroundColor: '#000000', color: '#ffffff' }}>Employee</option>
+                  <option value="Asset Manager" style={{ backgroundColor: '#000000', color: '#ffffff' }}>Asset Manager (Operations)</option>
+                  <option value="Department Head" style={{ backgroundColor: '#000000', color: '#ffffff' }}>Department Head</option>
+                </select>
               </div>
 
               <button type="submit" className="btn btn-primary" style={{ width: '100%', marginTop: '0.5rem' }} disabled={loading}>

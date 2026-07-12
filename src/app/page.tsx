@@ -17,8 +17,10 @@ import {
   MaintenanceTicket, 
   ActivityLog,
   UserSession,
+  Employee,
 } from '@/lib/MockData';
-import { dbGetTransferRequests, TransferRequest, dbGetEmployees, Employee } from '@/app/actions/dbActions';
+import { dbGetTransferRequests, TransferRequest } from '@/app/actions/transferActions';
+import { dbGetEmployees } from '@/app/actions/employeeActions';
 import DashboardStats from '@/components/DashboardStats';
 
 export default function Home() {
@@ -225,7 +227,7 @@ export default function Home() {
           <div className="glass-card">
             <h3 style={styles.sectionTitle}>Pending Operations Workflows</h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div style={{ background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.2)', padding: '1rem', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.2)', padding: '1rem', borderRadius: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
                   <h4 style={{ color: '#fff', margin: 0 }}>Maintenance Approvals</h4>
                   <p style={{ margin: '0.25rem 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Filer issues awaiting diagnostic reviews.</p>
@@ -235,7 +237,7 @@ export default function Home() {
                 </Link>
               </div>
 
-              <div style={{ background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.2)', padding: '1rem', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.2)', padding: '1rem', borderRadius: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
                   <h4 style={{ color: '#fff', margin: 0 }}>Custody Transfer Approvals</h4>
                   <p style={{ margin: '0.25rem 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Occupied hardware allocation swap claims.</p>
@@ -557,7 +559,7 @@ const styles: Record<string, React.CSSProperties> = {
     background: 'linear-gradient(135deg, var(--primary), var(--secondary))',
     color: '#fff',
     padding: '0.8rem 2rem',
-    borderRadius: '8px',
+    borderRadius: '10px',
     fontWeight: '700',
     fontSize: '0.95rem',
     transition: 'var(--transition-fast)',
@@ -568,7 +570,7 @@ const styles: Record<string, React.CSSProperties> = {
     background: 'rgba(255, 255, 255, 0.05)',
     color: '#fff',
     padding: '0.8rem 2rem',
-    borderRadius: '8px',
+    borderRadius: '10px',
     fontWeight: '600',
     fontSize: '0.95rem',
     transition: 'var(--transition-fast)',
@@ -654,7 +656,7 @@ const styles: Record<string, React.CSSProperties> = {
     background: 'rgba(255, 255, 255, 0.02)',
     border: '1px solid var(--border-glass)',
     padding: '0.85rem 1rem',
-    borderRadius: '8px',
+    borderRadius: '10px',
     color: '#fff',
     textDecoration: 'none',
     fontWeight: '600',
@@ -672,7 +674,7 @@ const styles: Record<string, React.CSSProperties> = {
     background: 'rgba(255, 255, 255, 0.02)',
     border: '1px solid var(--border-glass)',
     padding: '0.75rem 1rem',
-    borderRadius: '8px',
+    borderRadius: '10px',
   },
   statsRow: {
     display: 'flex',

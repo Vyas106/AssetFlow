@@ -12,9 +12,10 @@ import {
   Asset, 
   Booking, 
   MaintenanceTicket,
-  UserSession
+  UserSession,
+  Employee
 } from '@/lib/MockData';
-import { dbGetEmployees, Employee } from '@/app/actions/dbActions';
+import { dbGetEmployees } from '@/app/actions/employeeActions';
 
 export default function ReportsPage() {
   const [session, setSession] = useState<UserSession | null>(null);
@@ -129,19 +130,42 @@ export default function ReportsPage() {
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
   const hours = ['09:00', '11:00', '13:00', '15:00', '17:00'];
   
-  const heatmapData: Record<string, Record<string, number>> = {
-    'Monday':    { '09:00': 4, '11:00': 2, '13:00': 1, '15:00': 3, '17:00': 1 },
-    'Tuesday':   { '09:00': 2, '11:00': 5, '13:00': 3, '15:00': 4, '17:00': 2 },
-    'Wednesday': { '09:00': 5, '11:00': 4, '13:00': 2, '15:00': 2, '17:00': 3 },
-    'Thursday':  { '09:00': 3, '11:00': 3, '13:00': 1, '15:00': 5, '17:00': 1 },
-    'Friday':    { '09:00': 2, '11:00': 1, '13:00': 4, '15:00': 3, '17:00': 4 },
-  };
+  // Initialize dynamic heatmap structure
+  const heatmapData: Record<string, Record<string, number>> = {};
+  days.forEach(d => {
+    heatmapData[d] = {};
+    hours.forEach(h => {
+      heatmapData[d][h] = 0;
+    });
+  });
+
+  // Populate from active database bookings
+  filteredBookings.forEach(booking => {
+    try {
+      const dateObj = new Date(booking.date);
+      const dayIndex = dateObj.getDay(); // 0 = Sunday, 1 = Monday...
+      if (dayIndex >= 1 && dayIndex <= 5) {
+        const dayName = days[dayIndex - 1];
+        const bookingHour = parseInt(booking.startTime.split(':')[0], 10);
+        let closestHour = '09:00';
+        if (bookingHour >= 17) closestHour = '17:00';
+        else if (bookingHour >= 15) closestHour = '15:00';
+        else if (bookingHour >= 13) closestHour = '13:00';
+        else if (bookingHour >= 11) closestHour = '11:00';
+        else closestHour = '09:00';
+
+        heatmapData[dayName][closestHour] += 1;
+      }
+    } catch (err) {
+      // ignore parsing errors
+    }
+  });
 
   const getHeatmapColor = (intensity: number) => {
-    if (intensity >= 5) return 'rgba(99, 102, 241, 0.9)'; // Dark Indigo
-    if (intensity >= 4) return 'rgba(99, 102, 241, 0.7)';
-    if (intensity >= 3) return 'rgba(99, 102, 241, 0.5)';
-    if (intensity >= 2) return 'rgba(99, 102, 241, 0.3)';
+    if (intensity >= 5) return 'rgba(37, 99, 235, 0.9)'; // Dark Blue
+    if (intensity >= 4) return 'rgba(37, 99, 235, 0.7)';
+    if (intensity >= 3) return 'rgba(37, 99, 235, 0.5)';
+    if (intensity >= 2) return 'rgba(37, 99, 235, 0.3)';
     return 'rgba(255, 255, 255, 0.05)';
   };
 
@@ -241,9 +265,9 @@ export default function ReportsPage() {
             <span>Low Utilization</span>
             <div style={{ display: 'flex', gap: '4px' }}>
               <span style={{ ...styles.legendBox, backgroundColor: 'rgba(255, 255, 255, 0.05)' }} />
-              <span style={{ ...styles.legendBox, backgroundColor: 'rgba(99, 102, 241, 0.3)' }} />
-              <span style={{ ...styles.legendBox, backgroundColor: 'rgba(99, 102, 241, 0.5)' }} />
-              <span style={{ ...styles.legendBox, backgroundColor: 'rgba(99, 102, 241, 0.9)' }} />
+              <span style={{ ...styles.legendBox, backgroundColor: 'rgba(37, 99, 235, 0.3)' }} />
+              <span style={{ ...styles.legendBox, backgroundColor: 'rgba(37, 99, 235, 0.5)' }} />
+              <span style={{ ...styles.legendBox, backgroundColor: 'rgba(37, 99, 235, 0.9)' }} />
             </div>
             <span>High Density</span>
           </div>

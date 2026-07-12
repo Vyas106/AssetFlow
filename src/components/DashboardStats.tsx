@@ -125,7 +125,7 @@ const styles: Record<string, React.CSSProperties> = {
   cardIcon: {
     width: '40px',
     height: '40px',
-    borderRadius: '8px',
+    borderRadius: '10px',
     background: 'rgba(255, 255, 255, 0.03)',
     border: '1px solid var(--border-glass)',
     display: 'flex',

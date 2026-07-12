@@ -907,3 +907,5 @@ Overall, the system has **4 roles**, **10 main screens**, and a clear separation
 * **Asset Manager**: Operational control of assets and maintenance.
 * **Department Head**: Department-level approvals and oversight.
 * **Employee**: Asset usage, bookings, and service requests.
+
+
