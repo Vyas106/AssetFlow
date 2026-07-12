@@ -12,7 +12,6 @@ export default function RegisterPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [selectedRole, setSelectedRole] = useState('Employee');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -26,12 +25,7 @@ export default function RegisterPage() {
     setLoading(true);
     setError('');
 
-    const roleMapping = {
-      'Asset Manager': 'Operations' as const,
-      'Department Head': 'Department Head' as const,
-      'Employee': 'Employee' as const
-    };
-    const dbRole = roleMapping[selectedRole as keyof typeof roleMapping] || 'Employee';
+    const dbRole = 'Employee' as const;
 
     try {
       // 1. Save in the Neon database first
@@ -384,52 +378,7 @@ export default function RegisterPage() {
                 </div>
               </div>
 
-              <div className="form-group" style={{ marginBottom: '1rem' }}>
-                <label className="form-label" style={{ marginBottom: '0.4rem' }}>Organizational Role</label>
-                <div className="role-selector-grid">
-                  {/* Option 1: Employee */}
-                  <div 
-                    className={`role-card ${selectedRole === 'Employee' ? 'selected' : ''}`}
-                    onClick={() => setSelectedRole('Employee')}
-                  >
-                    <div className="role-card-icon">
-                      <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                      </svg>
-                    </div>
-                    <div className="role-title">Employee</div>
-                    <div className="role-desc">Book & request assets</div>
-                  </div>
 
-                  {/* Option 2: Asset Manager */}
-                  <div 
-                    className={`role-card ${selectedRole === 'Asset Manager' ? 'selected' : ''}`}
-                    onClick={() => setSelectedRole('Asset Manager')}
-                  >
-                    <div className="role-card-icon">
-                      <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                      </svg>
-                    </div>
-                    <div className="role-title">Manager</div>
-                    <div className="role-desc">Manage & track stock</div>
-                  </div>
-
-                  {/* Option 3: Department Head */}
-                  <div 
-                    className={`role-card ${selectedRole === 'Department Head' ? 'selected' : ''}`}
-                    onClick={() => setSelectedRole('Department Head')}
-                  >
-                    <div className="role-card-icon">
-                      <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                      </svg>
-                    </div>
-                    <div className="role-title">Dept Head</div>
-                    <div className="role-desc">Approve custody & audits</div>
-                  </div>
-                </div>
-              </div>
 
               <button 
                 type="submit" 

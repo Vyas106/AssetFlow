@@ -207,6 +207,25 @@ export default function Header() {
                       color: session.role === 'Admin' ? 'var(--danger)' : session.role === 'Operations' ? 'var(--info)' : 'var(--success)'
                     }}>{session.role} ({session.department})</span>
                   </div>
+                  {session.role === 'Admin' && (
+                    <>
+                      <div style={styles.menuDivider} />
+                      <Link href="/settings" onClick={() => setIsProfileOpen(false)} style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        padding: '0.5rem',
+                        fontSize: '0.9rem',
+                        color: 'var(--text-primary)',
+                        fontWeight: '600',
+                        width: '100%',
+                        borderRadius: '6px',
+                        transition: 'var(--transition-fast)'
+                      }}>
+                        ⚙️ Settings & Team
+                      </Link>
+                    </>
+                  )}
                   <div style={styles.menuDivider} />
                   <button onClick={handleSignOut} style={styles.signOutBtn}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
