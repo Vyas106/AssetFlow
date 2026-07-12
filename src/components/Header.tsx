@@ -81,8 +81,8 @@ export default function Header() {
 
   const unreadCount = notifications.filter(n => !n.read).length;
 
-  if (pathname === '/login' || pathname === '/register') {
-    return null; // Don't show header on auth pages
+  if (pathname === '/login' || pathname === '/register' || (pathname === '/' && !session)) {
+    return null; // Don't show header on auth pages or guest landing page
   }
 
   return (
@@ -292,7 +292,7 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: '500',
     color: 'var(--text-secondary)',
     padding: '0.5rem 0.75rem',
-    borderRadius: '10px',
+    borderRadius: '8px',
     transition: 'var(--transition-fast)',
   },
   navLinkActive: {
@@ -504,7 +504,7 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#fff',
     background: 'linear-gradient(135deg, var(--primary), var(--secondary))',
     padding: '0.5rem 1rem',
-    borderRadius: '10px',
+    borderRadius: '8px',
     boxShadow: '0 4px 10px var(--primary-glow)',
     transition: 'var(--transition-fast)',
   }

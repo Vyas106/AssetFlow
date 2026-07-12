@@ -1,5 +1,4 @@
-"use server";
-
+// Proxy file for database actions re-exports
 export { initDatabaseTables } from "./initDb";
 export { dbGetAssets, dbSaveAssets, dbDeleteAsset } from "./assetActions";
 export { dbGetBookings, dbSaveBookings } from "./bookingActions";
