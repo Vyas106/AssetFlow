@@ -13,11 +13,21 @@ import {
   Asset, 
   UserSession 
 } from '@/lib/MockData';
+import { 
+  dbGetEmployees, 
+  Employee,
+  dbGetTransferRequests,
+  dbCreateTransferRequest,
+  dbUpdateTransferRequestStatus,
+  TransferRequest
+} from '@/app/actions/dbActions';
 
 export default function AllocationsPage() {
   const [session, setSession] = useState<UserSession | null>(null);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [quotaLimit, setQuotaLimit] = useState(3);
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [transferRequests, setTransferRequests] = useState<TransferRequest[]>([]);
 
   // Forms state
   const [selectedAssetId, setSelectedAssetId] = useState('');
@@ -25,9 +35,14 @@ export default function AllocationsPage() {
   const [custodianEmail, setCustodianEmail] = useState('');
   const [transferTargetEmail, setTransferTargetEmail] = useState('');
   const [transferTargetName, setTransferTargetName] = useState('');
+  const [expectedReturnDate, setExpectedReturnDate] = useState('');
 
   // Tab control
   const [activeTab, setActiveTab] = useState<'assign' | 'transfer'>('assign');
+
+  const loadTransferRequests = () => {
+    dbGetTransferRequests().then(setTransferRequests);
+  };
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
@@ -42,8 +57,10 @@ export default function AllocationsPage() {
       }
     });
 
-    setAssets(getAssets());
-    setQuotaLimit(getOrg().allocationLimit);
+    getAssets().then(setAssets);
+    getOrg().then(orgConfig => setQuotaLimit(orgConfig.allocationLimit));
+    dbGetEmployees().then(setEmployees);
+    loadTransferRequests();
     return () => unsubscribe();
   }, []);
 
@@ -52,7 +69,7 @@ export default function AllocationsPage() {
     return assets.filter(a => a.status === 'Assigned' && a.assignedEmail?.toLowerCase() === email.toLowerCase()).length;
   };
 
-  const handleAssign = (e: React.FormEvent) => {
+  const handleAssign = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!selectedAssetId || !custodianName || !custodianEmail) {
@@ -83,23 +100,86 @@ export default function AllocationsPage() {
           ...a,
           status: 'Assigned' as const,
           assignedTo: custodianName,
-          assignedEmail: custodianEmail
+          assignedEmail: custodianEmail,
+          expectedReturnDate: expectedReturnDate || undefined
         };
       }
       return a;
     });
 
-    saveAssets(updated);
+    await saveAssets(updated);
     setAssets(updated);
     setSelectedAssetId('');
     setCustodianName('');
     setCustodianEmail('');
+    setExpectedReturnDate('');
 
-    logAction(session?.name || 'Admin', 'Asset Allocation', `Assigned ${asset.name} (${asset.id}) to ${custodianName}.`, 'success');
+    await logAction(session?.name || 'Admin', 'Asset Allocation', `Assigned ${asset.name} (${asset.id}) to ${custodianName}.`, 'success');
     alert('Asset successfully assigned to custodian!');
   };
 
-  const handleTransfer = (e: React.FormEvent) => {
+  const handleCreateTransferRequest = async () => {
+    const asset = assets.find(a => a.id === selectedAssetId);
+    if (!asset) return;
+    if (!custodianEmail || !custodianName) {
+      alert("Please select a custodian first.");
+      return;
+    }
+    const req: TransferRequest = {
+      id: `TRF-${Math.floor(1000 + Math.random() * 9000)}`,
+      assetId: asset.id,
+      assetName: asset.name,
+      currentHolderEmail: asset.assignedEmail || 'unknown@company.com',
+      targetHolderEmail: custodianEmail,
+      targetHolderName: custodianName,
+      status: 'Pending',
+      requestDate: new Date().toISOString().split('T')[0]
+    };
+    await dbCreateTransferRequest(req);
+    await logAction(session?.name || 'User', 'Transfer Requested', `Requested custody of ${asset.name} (${asset.id}) from ${asset.assignedTo} to ${custodianName}.`, 'info');
+    alert("Custody Transfer Request submitted successfully!");
+    setSelectedAssetId('');
+    setCustodianEmail('');
+    setCustodianName('');
+    loadTransferRequests();
+  };
+
+  const handleApproveTransferRequest = async (req: TransferRequest) => {
+    const targetCount = calculateUserAllocationCount(req.targetHolderEmail);
+    if (targetCount >= quotaLimit) {
+      alert(`Approval Blocked: Target Custodian "${req.targetHolderName}" has reached the maximum quota of ${quotaLimit} assets.`);
+      return;
+    }
+
+    const updated = assets.map(a => {
+      if (a.id === req.assetId) {
+        return {
+          ...a,
+          status: 'Assigned' as const,
+          assignedTo: req.targetHolderName,
+          assignedEmail: req.targetHolderEmail,
+          expectedReturnDate: undefined
+        };
+      }
+      return a;
+    });
+    await saveAssets(updated);
+    setAssets(updated);
+
+    await dbUpdateTransferRequestStatus(req.id, 'Approved');
+    await logAction(session?.name || 'Admin', 'Transfer Approved', `Approved custody transfer of asset ${req.assetId} to ${req.targetHolderName}.`, 'success');
+    alert("Transfer Request Approved!");
+    loadTransferRequests();
+  };
+
+  const handleRejectTransferRequest = async (reqId: string, assetName: string) => {
+    await dbUpdateTransferRequestStatus(reqId, 'Rejected');
+    await logAction(session?.name || 'Admin', 'Transfer Rejected', `Rejected custody transfer of ${assetName}.`, 'warning');
+    alert("Transfer Request Rejected.");
+    loadTransferRequests();
+  };
+
+  const handleTransfer = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!selectedAssetId || !transferTargetName || !transferTargetEmail) {
@@ -137,21 +217,22 @@ export default function AllocationsPage() {
       return a;
     });
 
-    saveAssets(updated);
+    await saveAssets(updated);
     setAssets(updated);
     setSelectedAssetId('');
     setTransferTargetName('');
     setTransferTargetEmail('');
 
-    logAction(session?.name || 'Admin', 'Custody Transfer', `Transferred custody of ${asset.name} from ${originalCustodian} to ${transferTargetName}.`, 'info');
+    await logAction(session?.name || 'Admin', 'Custody Transfer', `Transferred custody of ${asset.name} from ${originalCustodian} to ${transferTargetName}.`, 'info');
     alert('Custody transferred successfully!');
   };
 
-  const handleReturnAsset = (id: string) => {
+  const handleReturnAsset = async (id: string) => {
     const asset = assets.find(a => a.id === id);
     if (!asset) return;
 
-    if (!window.confirm(`Confirm return of ${asset.name} to the active inventory?`)) return;
+    const notes = window.prompt(`Confirm return of ${asset.name}. Enter condition check-in notes:`, "Returned in good condition.");
+    if (notes === null) return;
 
     const updated = assets.map(a => {
       if (a.id === id) {
@@ -159,19 +240,22 @@ export default function AllocationsPage() {
           ...a,
           status: 'Available' as const,
           assignedTo: undefined,
-          assignedEmail: undefined
+          assignedEmail: undefined,
+          expectedReturnDate: undefined,
+          notes: notes ? `${notes} (Last returned on ${new Date().toISOString().split('T')[0]})` : a.notes
         };
       }
       return a;
     });
 
-    saveAssets(updated);
+    await saveAssets(updated);
     setAssets(updated);
-    logAction(session?.name || 'Admin', 'Inventory Return', `Returned ${asset.name} (${asset.id}) back to storage.`, 'warning');
+    await logAction(session?.name || 'Admin', 'Inventory Return', `Returned ${asset.name} (${asset.id}) back to storage with notes: ${notes}.`, 'warning');
   };
 
   const assignedAssets = assets.filter(a => a.status === 'Assigned');
   const availableAssets = assets.filter(a => a.status === 'Available');
+  const listableAssets = assets.filter(a => a.status === 'Available' || a.status === 'Assigned');
 
   if (session?.role === 'Employee') {
     return (
@@ -212,7 +296,7 @@ export default function AllocationsPage() {
           {activeTab === 'assign' ? (
             <form onSubmit={handleAssign} style={styles.form}>
               <div className="form-group">
-                <label className="form-label">Select Available Asset *</label>
+                <label className="form-label">Select Asset *</label>
                 <select 
                   value={selectedAssetId} 
                   onChange={(e) => setSelectedAssetId(e.target.value)} 
@@ -220,42 +304,63 @@ export default function AllocationsPage() {
                   required
                 >
                   <option value="">-- Choose Hardware / Device --</option>
-                  {availableAssets.map(a => (
+                  {listableAssets.map(a => (
                     <option key={a.id} value={a.id}>
-                      [{a.id}] {a.name} ({a.location})
+                      [{a.id}] {a.name} ({a.status === 'Available' ? 'Available' : `Held by: ${a.assignedTo}`})
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div style={styles.formRow}>
-                <div className="form-group" style={{ flex: 1 }}>
-                  <label className="form-label">Custodian Name *</label>
-                  <input 
-                    type="text" 
-                    placeholder="Enter name"
-                    value={custodianName} 
-                    onChange={(e) => setCustodianName(e.target.value)} 
-                    className="form-input" 
-                    required 
-                  />
+              {selectedAssetId && assets.find(a => a.id === selectedAssetId)?.status === 'Assigned' && (
+                <div style={{ color: 'var(--danger)', fontSize: '0.85rem', marginBottom: '0.5rem', background: 'rgba(239, 68, 68, 0.08)', padding: '0.75rem', borderRadius: '6px', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
+                  ⚠️ This asset is currently held by <strong>{assets.find(a => a.id === selectedAssetId)?.assignedTo}</strong> ({assets.find(a => a.id === selectedAssetId)?.assignedEmail}). You cannot assign it directly. Please click "Request Custody Transfer" below to submit a transfer request.
                 </div>
-                <div className="form-group" style={{ flex: 1 }}>
-                  <label className="form-label">Custodian Email *</label>
-                  <input 
-                    type="email" 
-                    placeholder="name@company.com"
-                    value={custodianEmail} 
-                    onChange={(e) => setCustodianEmail(e.target.value)} 
-                    className="form-input" 
-                    required 
-                  />
-                </div>
+              )}
+
+              <div className="form-group">
+                <label className="form-label">Assign Custodian *</label>
+                <select 
+                  value={custodianEmail} 
+                  onChange={(e) => {
+                    const emp = employees.find(emp => emp.email === e.target.value);
+                    if (emp) {
+                      setCustodianEmail(emp.email);
+                      setCustodianName(emp.name);
+                    } else {
+                      setCustodianEmail('');
+                      setCustodianName('');
+                    }
+                  }} 
+                  className="form-select"
+                  required
+                >
+                  <option value="">-- Choose Employee --</option>
+                  {employees.filter(emp => emp.status === 'Active').map(emp => (
+                    <option key={emp.email} value={emp.email}>{emp.name} ({emp.email}) - {emp.department}</option>
+                  ))}
+                </select>
               </div>
 
-              <button type="submit" className="btn btn-primary">
-                Issue Hardware Allocation
-              </button>
+              <div className="form-group">
+                <label className="form-label">Expected Return Date (Optional)</label>
+                <input 
+                  type="date" 
+                  value={expectedReturnDate} 
+                  onChange={(e) => setExpectedReturnDate(e.target.value)} 
+                  className="form-input" 
+                />
+              </div>
+
+              {selectedAssetId && assets.find(a => a.id === selectedAssetId)?.status === 'Assigned' ? (
+                <button type="button" onClick={handleCreateTransferRequest} className="btn btn-warning">
+                  Request Custody Transfer
+                </button>
+              ) : (
+                <button type="submit" className="btn btn-primary">
+                  Issue Hardware Allocation
+                </button>
+              )}
             </form>
           ) : (
             <form onSubmit={handleTransfer} style={styles.form}>
@@ -276,29 +381,28 @@ export default function AllocationsPage() {
                 </select>
               </div>
 
-              <div style={styles.formRow}>
-                <div className="form-group" style={{ flex: 1 }}>
-                  <label className="form-label">Target Custodian Name *</label>
-                  <input 
-                    type="text" 
-                    placeholder="Enter new owner"
-                    value={transferTargetName} 
-                    onChange={(e) => setTransferTargetName(e.target.value)} 
-                    className="form-input" 
-                    required 
-                  />
-                </div>
-                <div className="form-group" style={{ flex: 1 }}>
-                  <label className="form-label">Target Custodian Email *</label>
-                  <input 
-                    type="email" 
-                    placeholder="new.owner@company.com"
-                    value={transferTargetEmail} 
-                    onChange={(e) => setTransferTargetEmail(e.target.value)} 
-                    className="form-input" 
-                    required 
-                  />
-                </div>
+              <div className="form-group">
+                <label className="form-label">Transfer Target Custodian *</label>
+                <select 
+                  value={transferTargetEmail} 
+                  onChange={(e) => {
+                    const emp = employees.find(emp => emp.email === e.target.value);
+                    if (emp) {
+                      setTransferTargetEmail(emp.email);
+                      setTransferTargetName(emp.name);
+                    } else {
+                      setTransferTargetEmail('');
+                      setTransferTargetName('');
+                    }
+                  }} 
+                  className="form-select"
+                  required
+                >
+                  <option value="">-- Choose Employee --</option>
+                  {employees.filter(emp => emp.status === 'Active').map(emp => (
+                    <option key={emp.email} value={emp.email}>{emp.name} ({emp.email}) - {emp.department}</option>
+                  ))}
+                </select>
               </div>
 
               <button type="submit" className="btn btn-primary">
@@ -309,49 +413,115 @@ export default function AllocationsPage() {
         </div>
 
         {/* Current Allocations List */}
-        <div className="glass-card">
-          <h3 style={styles.cardHeader}>Current Active Custody Records</h3>
-          <div className="table-container">
-            <table className="custom-table">
-              <thead>
-                <tr>
-                  <th>Asset</th>
-                  <th>Custodian</th>
-                  <th style={{ textAlign: 'right' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {assignedAssets.length === 0 ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          <div className="glass-card">
+            <h3 style={styles.cardHeader}>Current Active Custody Records</h3>
+            <div className="table-container">
+              <table className="custom-table">
+                <thead>
                   <tr>
-                    <td colSpan={3} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-                      No active custody records found.
-                    </td>
+                    <th>Asset</th>
+                    <th>Custodian</th>
+                    <th style={{ textAlign: 'right' }}>Actions</th>
                   </tr>
-                ) : (
-                  assignedAssets.map(asset => (
-                    <tr key={asset.id}>
-                      <td>
-                        <div style={styles.tableNameCell}>
-                          <span style={styles.tableName}>{asset.name}</span>
-                          <span style={styles.tableSub}>ID: {asset.id} | Serial: {asset.serialNumber}</span>
-                        </div>
-                      </td>
-                      <td>
-                        <div style={styles.tableNameCell}>
-                          <span style={styles.tableName}>{asset.assignedTo}</span>
-                          <span style={styles.tableSub}>{asset.assignedEmail}</span>
-                        </div>
-                      </td>
-                      <td style={{ textAlign: 'right' }}>
-                        <button onClick={() => handleReturnAsset(asset.id)} className="btn btn-secondary" style={{ padding: '0.4rem 0.8rem', fontSize: '0.8rem' }}>
-                          Return to Depot
-                        </button>
+                </thead>
+                <tbody>
+                  {assignedAssets.length === 0 ? (
+                    <tr>
+                      <td colSpan={3} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+                        No active custody records found.
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    assignedAssets.map(asset => (
+                      <tr key={asset.id}>
+                        <td>
+                          <div style={styles.tableNameCell}>
+                            <span style={styles.tableName}>{asset.name}</span>
+                            <span style={styles.tableSub}>ID: {asset.id} | Serial: {asset.serialNumber}</span>
+                          </div>
+                        </td>
+                        <td>
+                          <div style={styles.tableNameCell}>
+                            <span style={styles.tableName}>{asset.assignedTo}</span>
+                            <span style={styles.tableSub}>{asset.assignedEmail}</span>
+                          </div>
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <button onClick={() => handleReturnAsset(asset.id)} className="btn btn-secondary" style={{ padding: '0.4rem 0.8rem', fontSize: '0.8rem' }}>
+                            Return to Depot
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="glass-card">
+            <h3 style={styles.cardHeader}>Pending Custody Transfer Requests</h3>
+            <div className="table-container">
+              <table className="custom-table">
+                <thead>
+                  <tr>
+                    <th>Asset</th>
+                    <th>Current Holder</th>
+                    <th>Requester</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: 'right' }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {transferRequests.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+                        No pending transfer requests found.
+                      </td>
+                    </tr>
+                  ) : (
+                    transferRequests.map(req => (
+                      <tr key={req.id}>
+                        <td>
+                          <div style={styles.tableNameCell}>
+                            <span style={styles.tableName}>{req.assetName}</span>
+                            <span style={styles.tableSub}>ID: {req.assetId}</span>
+                          </div>
+                        </td>
+                        <td style={{ fontSize: '0.85rem' }}>{req.currentHolderEmail}</td>
+                        <td>
+                          <div style={styles.tableNameCell}>
+                            <span style={styles.tableName}>{req.targetHolderName}</span>
+                            <span style={styles.tableSub}>{req.targetHolderEmail}</span>
+                          </div>
+                        </td>
+                        <td>
+                          <span className={`badge ${
+                            req.status === 'Approved' ? 'badge-success' : 
+                            req.status === 'Pending' ? 'badge-warning' : 'badge-danger'
+                          }`}>
+                            {req.status}
+                          </span>
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          {req.status === 'Pending' && (
+                            <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+                              <button onClick={() => handleApproveTransferRequest(req)} className="btn btn-small btn-success">
+                                Approve
+                              </button>
+                              <button onClick={() => handleRejectTransferRequest(req.id, req.assetName)} className="btn btn-small btn-danger">
+                                Reject
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </div>

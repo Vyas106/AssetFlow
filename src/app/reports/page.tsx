@@ -16,9 +16,9 @@ export default function ReportsPage() {
   const [tickets, setTickets] = useState<MaintenanceTicket[]>([]);
 
   useEffect(() => {
-    setAssets(getAssets());
-    setBookings(getBookings());
-    setTickets(getTickets());
+    getAssets().then(setAssets);
+    getBookings().then(setBookings);
+    getTickets().then(setTickets);
   }, []);
 
   // Compute statistics

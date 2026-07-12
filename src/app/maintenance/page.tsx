@@ -45,31 +45,50 @@ export default function MaintenanceKanban() {
       }
     });
 
-    setTickets(getTickets());
-    setAssets(getAssets());
+    getTickets().then(setTickets);
+    getAssets().then(setAssets);
     return () => unsubscribe();
   }, []);
 
 
-  const moveTicketStatus = (ticketId: string, newStatus: MaintenanceTicket['status']) => {
+  const moveTicketStatus = async (ticketId: string, newStatus: MaintenanceTicket['status'], techName?: string) => {
     const updatedTickets = tickets.map(t => {
       if (t.id === ticketId) {
         return {
           ...t,
           status: newStatus,
+          technician: techName || t.technician,
           completionDate: newStatus === 'Resolved' ? new Date().toISOString().split('T')[0] : t.completionDate
         };
       }
       return t;
     });
 
-    saveTickets(updatedTickets);
+    await saveTickets(updatedTickets);
     setTickets(updatedTickets);
 
     const ticket = tickets.find(t => t.id === ticketId);
     if (!ticket) return;
 
-    if (newStatus === 'Resolved') {
+    if (newStatus === 'Approved') {
+      // Flip asset status to Maintenance on approval
+      const updatedAssets = assets.map(a => {
+        if (a.id === ticket.assetId) {
+          return {
+            ...a,
+            status: 'Maintenance' as const
+          };
+        }
+        return a;
+      });
+      await saveAssets(updatedAssets);
+      setAssets(updatedAssets);
+      await logAction(session?.name || 'Asset Manager', 'Ticket Approved', `Approved maintenance request for ${ticket.assetName}. Asset is now in Maintenance.`, 'warning');
+    } else if (newStatus === 'Rejected') {
+      await logAction(session?.name || 'Asset Manager', 'Ticket Rejected', `Rejected maintenance request for ${ticket.assetName}.`, 'danger');
+    } else if (newStatus === 'In Progress' && techName) {
+      await logAction(session?.name || 'Asset Manager', 'Technician Assigned', `Assigned technician ${techName} to ticket ${ticket.id}.`, 'info');
+    } else if (newStatus === 'Resolved') {
       // Revert asset back to Available in inventory
       const updatedAssets = assets.map(a => {
         if (a.id === ticket.assetId) {
@@ -81,15 +100,15 @@ export default function MaintenanceKanban() {
         }
         return a;
       });
-      saveAssets(updatedAssets);
+      await saveAssets(updatedAssets);
       setAssets(updatedAssets);
-      logAction(session?.name || 'Technician', 'Ticket Resolved', `Maintenance ticket ${ticket.id} resolved. ${ticket.assetName} returned to active inventory.`, 'success');
+      await logAction(session?.name || 'Technician', 'Ticket Resolved', `Maintenance ticket ${ticket.id} resolved. ${ticket.assetName} returned to active inventory.`, 'success');
     } else {
-      logAction(session?.name || 'Technician', 'Ticket Shift', `Moved ticket ${ticket.id} to status: ${newStatus}.`, 'info');
+      await logAction(session?.name || 'Technician', 'Ticket Shift', `Moved ticket ${ticket.id} to status: ${newStatus}.`, 'info');
     }
   };
 
-  const handleCreateTicket = (e: React.FormEvent) => {
+  const handleCreateTicket = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedAssetId || !issueDescription) {
       alert('Please fill out all fields.');
@@ -107,31 +126,21 @@ export default function MaintenanceKanban() {
       reportedDate: new Date().toISOString().split('T')[0],
       issueDescription: issueDescription,
       priority: priority,
-      status: 'Open'
+      status: 'Pending'
     };
 
     const updatedTickets = [...tickets, newTicket];
-    saveTickets(updatedTickets);
+    await saveTickets(updatedTickets);
     setTickets(updatedTickets);
-
-    // Set asset status to Maintenance
-    const updatedAssets = assets.map(a => {
-      if (a.id === selectedAssetId) {
-        return { ...a, status: 'Maintenance' as const };
-      }
-      return a;
-    });
-    saveAssets(updatedAssets);
-    setAssets(updatedAssets);
 
     setIsFormOpen(false);
     setSelectedAssetId('');
     setIssueDescription('');
     
-    logAction(session?.name || 'Staff', 'Issue Reported', `Filed maintenance ticket for ${asset.name} (${selectedAssetId}).`, 'danger');
+    await logAction(session?.name || 'Staff', 'Issue Reported', `Filed pending maintenance ticket for ${asset.name} (${selectedAssetId}).`, 'danger');
   };
 
-  const handleSaveLogs = (e: React.FormEvent) => {
+  const handleSaveLogs = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingTicket) return;
 
@@ -146,10 +155,10 @@ export default function MaintenanceKanban() {
       return t;
     });
 
-    saveTickets(updated);
+    await saveTickets(updated);
     setTickets(updated);
     setEditingTicket(null);
-    logAction(session?.name || 'Admin', 'Ticket Updates Logged', `Logged cost estimate ($${costInput}) for maintenance ticket ${editingTicket.id}.`, 'info');
+    await logAction(session?.name || 'Admin', 'Ticket Updates Logged', `Logged cost estimate ($${costInput}) for maintenance ticket ${editingTicket.id}.`, 'info');
   };
 
   const openLogModal = (ticket: MaintenanceTicket) => {
@@ -158,8 +167,15 @@ export default function MaintenanceKanban() {
     setNotesInput(ticket.notes || '');
   };
 
+  const handleAssignTechnician = async (ticketId: string) => {
+    const tech = window.prompt("Enter technician name/agency to assign:");
+    if (!tech) return;
+    await moveTicketStatus(ticketId, 'In Progress', tech);
+  };
+
   // Filter columns
-  const openTickets = tickets.filter(t => t.status === 'Open');
+  const pendingTickets = tickets.filter(t => t.status === 'Pending');
+  const approvedTickets = tickets.filter(t => t.status === 'Approved');
   const inProgressTickets = tickets.filter(t => t.status === 'In Progress');
   const resolvedTickets = tickets.filter(t => t.status === 'Resolved');
 
@@ -179,15 +195,16 @@ export default function MaintenanceKanban() {
       </div>
 
       {/* Kanban Board Layout */}
-      <div style={styles.board}>
-        {/* COLUMN: OPEN */}
+      <div style={{ ...styles.board, display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1.25rem' }}>
+        
+        {/* COLUMN 1: PENDING (Awaiting Approval) */}
         <div style={styles.column}>
           <div style={{ ...styles.columnHeader, borderTopColor: 'var(--danger)' }}>
-            <span style={styles.columnTitle}>Awaiting Diagnostic</span>
-            <span style={styles.columnBadge}>{openTickets.length}</span>
+            <span style={styles.columnTitle}>Awaiting Approval</span>
+            <span style={styles.columnBadge}>{pendingTickets.length}</span>
           </div>
           <div style={styles.cardContainer}>
-            {openTickets.map(ticket => (
+            {pendingTickets.map(ticket => (
               <div key={ticket.id} className="glass-card" style={styles.ticketCard}>
                 <div style={styles.ticketMeta}>
                   <span style={{ color: 'var(--danger)', fontWeight: '700' }}>{ticket.id}</span>
@@ -203,13 +220,12 @@ export default function MaintenanceKanban() {
                 </div>
                 
                 {session?.role !== 'Employee' && (
-                  <div style={styles.cardActions}>
-                    <button onClick={() => openLogModal(ticket)} style={styles.logBtn}>Log Maint.</button>
-                    <button onClick={() => moveTicketStatus(ticket.id, 'In Progress')} style={styles.actionBtn}>
-                      Start Repair
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                        <polyline points="9 18 15 12 9 6" />
-                      </svg>
+                  <div style={{ ...styles.cardActions, gap: '0.4rem', marginTop: '1rem' }}>
+                    <button onClick={() => moveTicketStatus(ticket.id, 'Approved')} className="btn btn-small btn-success" style={{ flex: 1 }}>
+                      Approve
+                    </button>
+                    <button onClick={() => moveTicketStatus(ticket.id, 'Rejected')} className="btn btn-small btn-danger" style={{ flex: 1 }}>
+                      Reject
                     </button>
                   </div>
                 )}
@@ -218,7 +234,41 @@ export default function MaintenanceKanban() {
           </div>
         </div>
 
-        {/* COLUMN: IN PROGRESS */}
+        {/* COLUMN 2: APPROVED (Awaiting Assignment) */}
+        <div style={styles.column}>
+          <div style={{ ...styles.columnHeader, borderTopColor: 'var(--info)' }}>
+            <span style={styles.columnTitle}>Awaiting Assignment</span>
+            <span style={styles.columnBadge}>{approvedTickets.length}</span>
+          </div>
+          <div style={styles.cardContainer}>
+            {approvedTickets.map(ticket => (
+              <div key={ticket.id} className="glass-card" style={styles.ticketCard}>
+                <div style={styles.ticketMeta}>
+                  <span style={{ color: 'var(--info)', fontWeight: '700' }}>{ticket.id}</span>
+                  <span className={`badge ${ticket.priority === 'High' ? 'badge-danger' : ticket.priority === 'Medium' ? 'badge-warning' : 'badge-info'}`}>
+                    {ticket.priority}
+                  </span>
+                </div>
+                <strong style={styles.ticketName}>{ticket.assetName}</strong>
+                <p style={styles.ticketDesc}>{ticket.issueDescription}</p>
+                <div style={styles.ticketReporter}>
+                  <span>Reported by: <strong>{ticket.reportedBy}</strong></span>
+                  <span>Date: {ticket.reportedDate}</span>
+                </div>
+                
+                {session?.role !== 'Employee' && (
+                  <div style={{ ...styles.cardActions, marginTop: '1rem' }}>
+                    <button onClick={() => handleAssignTechnician(ticket.id)} className="btn btn-small btn-primary" style={{ width: '100%' }}>
+                      Assign Technician
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* COLUMN 3: IN PROGRESS (Active repairs) */}
         <div style={styles.column}>
           <div style={{ ...styles.columnHeader, borderTopColor: 'var(--warning)' }}>
             <span style={styles.columnTitle}>Under Active Repair</span>
@@ -235,6 +285,11 @@ export default function MaintenanceKanban() {
                 </div>
                 <strong style={styles.ticketName}>{ticket.assetName}</strong>
                 <p style={styles.ticketDesc}>{ticket.issueDescription}</p>
+                {ticket.technician && (
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>
+                    🔧 Technician: <strong>{ticket.technician}</strong>
+                  </div>
+                )}
                 {ticket.costEstimate !== undefined && (
                   <span style={styles.costTag}>Cost Est: ${ticket.costEstimate}</span>
                 )}
@@ -259,7 +314,7 @@ export default function MaintenanceKanban() {
           </div>
         </div>
 
-        {/* COLUMN: RESOLVED */}
+        {/* COLUMN 4: RESOLVED */}
         <div style={styles.column}>
           <div style={{ ...styles.columnHeader, borderTopColor: 'var(--success)' }}>
             <span style={styles.columnTitle}>Completed & Restored</span>
@@ -274,6 +329,11 @@ export default function MaintenanceKanban() {
                 </div>
                 <strong style={styles.ticketName}>{ticket.assetName}</strong>
                 <p style={styles.ticketDesc}>{ticket.issueDescription}</p>
+                {ticket.technician && (
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>
+                    Technician: {ticket.technician}
+                  </div>
+                )}
                 <div style={styles.ticketReporter}>
                   <span>Resolved Cost: <strong>${ticket.costEstimate || 0}</strong></span>
                   <span>Completed: {ticket.completionDate}</span>

@@ -51,7 +51,7 @@ export default function Header() {
       }
     });
 
-    setNotifications(getNotifications());
+    getNotifications().then(setNotifications);
     return () => unsubscribe();
   }, [pathname, router]);
 
@@ -68,14 +68,14 @@ export default function Header() {
     router.push('/login');
   };
 
-  const markAllRead = () => {
+  const markAllRead = async () => {
     const updated = notifications.map(n => ({ ...n, read: true }));
-    saveNotifications(updated);
+    await saveNotifications(updated);
     setNotifications(updated);
   };
 
-  const clearNotifications = () => {
-    saveNotifications([]);
+  const clearNotifications = async () => {
+    await saveNotifications([]);
     setNotifications([]);
   };
 
@@ -100,31 +100,41 @@ export default function Header() {
 
         {/* Navigation */}
         <nav style={styles.nav}>
-          <Link href="/" style={pathname === '/' ? { ...styles.navLink, ...styles.navLinkActive } : styles.navLink}>
-            Dashboard
-          </Link>
-          <Link href="/assets" style={pathname === '/assets' ? { ...styles.navLink, ...styles.navLinkActive } : styles.navLink}>
-            Directory
-          </Link>
-          <Link href="/allocations" style={pathname === '/allocations' ? { ...styles.navLink, ...styles.navLinkActive } : styles.navLink}>
-            Allocations
-          </Link>
-          <Link href="/bookings" style={pathname === '/bookings' ? { ...styles.navLink, ...styles.navLinkActive } : styles.navLink}>
-            Bookings
-          </Link>
-          <Link href="/maintenance" style={pathname === '/maintenance' ? { ...styles.navLink, ...styles.navLinkActive } : styles.navLink}>
-            Kanban Maint.
-          </Link>
-          <Link href="/audit" style={pathname === '/audit' ? { ...styles.navLink, ...styles.navLinkActive } : styles.navLink}>
-            Audits
-          </Link>
-          <Link href="/reports" style={pathname === '/reports' ? { ...styles.navLink, ...styles.navLinkActive } : styles.navLink}>
-            Analytics
-          </Link>
-          {session?.role === 'Admin' && (
-            <Link href="/organization" style={pathname === '/organization' ? { ...styles.navLink, ...styles.navLinkActive } : styles.navLink}>
-              Org Setup
-            </Link>
+          {session && (
+            <>
+              <Link href="/" style={pathname === '/' ? { ...styles.navLink, ...styles.navLinkActive } : styles.navLink}>
+                Dashboard
+              </Link>
+              <Link href="/assets" style={pathname === '/assets' ? { ...styles.navLink, ...styles.navLinkActive } : styles.navLink}>
+                Directory
+              </Link>
+              {session.role !== 'Employee' && (
+                <Link href="/allocations" style={pathname === '/allocations' ? { ...styles.navLink, ...styles.navLinkActive } : styles.navLink}>
+                  Allocations
+                </Link>
+              )}
+              <Link href="/bookings" style={pathname === '/bookings' ? { ...styles.navLink, ...styles.navLinkActive } : styles.navLink}>
+                Bookings
+              </Link>
+              <Link href="/maintenance" style={pathname === '/maintenance' ? { ...styles.navLink, ...styles.navLinkActive } : styles.navLink}>
+                Kanban Maint.
+              </Link>
+              {session.role !== 'Employee' && session.role !== 'Department Head' && (
+                <Link href="/audit" style={pathname === '/audit' ? { ...styles.navLink, ...styles.navLinkActive } : styles.navLink}>
+                  Audits
+                </Link>
+              )}
+              {session.role !== 'Employee' && (
+                <Link href="/reports" style={pathname === '/reports' ? { ...styles.navLink, ...styles.navLinkActive } : styles.navLink}>
+                  Analytics
+                </Link>
+              )}
+              {session.role === 'Admin' && (
+                <Link href="/organization" style={pathname === '/organization' ? { ...styles.navLink, ...styles.navLinkActive } : styles.navLink}>
+                  Org Setup
+                </Link>
+              )}
+            </>
           )}
         </nav>
 

@@ -1,11 +1,11 @@
 export type AssetCategory = 'Hardware' | 'Furniture' | 'Vehicle' | 'Space';
-export type AssetStatus = 'Available' | 'Assigned' | 'Reserved' | 'Maintenance';
+export type AssetStatus = 'Available' | 'Assigned' | 'Reserved' | 'Maintenance' | 'Lost' | 'Retired' | 'Disposed';
 export type AssetCondition = 'New' | 'Good' | 'Fair' | 'Poor';
 
 export interface Asset {
   id: string;
   name: string;
-  category: AssetCategory;
+  category: string;
   serialNumber: string;
   location: string;
   condition: AssetCondition;
@@ -15,13 +15,17 @@ export interface Asset {
   purchaseDate: string;
   lastMaintenance: string;
   notes?: string;
+  assetTag?: string;
+  acquisitionCost?: number;
+  isBookable?: boolean;
+  expectedReturnDate?: string;
 }
 
 export interface Booking {
   id: string;
   resourceId: string;
   resourceName: string;
-  resourceCategory: AssetCategory;
+  resourceCategory: string;
   requestedBy: string;
   requestedByEmail: string;
   date: string;
@@ -39,10 +43,11 @@ export interface MaintenanceTicket {
   reportedDate: string;
   issueDescription: string;
   priority: 'Low' | 'Medium' | 'High';
-  status: 'Open' | 'In Progress' | 'Resolved';
+  status: 'Pending' | 'Approved' | 'Rejected' | 'In Progress' | 'Resolved';
   costEstimate?: number;
   completionDate?: string;
   notes?: string;
+  technician?: string;
 }
 
 export interface ActivityLog {
@@ -54,7 +59,7 @@ export interface ActivityLog {
   type: 'info' | 'success' | 'warning' | 'danger';
 }
 
-export type UserRole = 'Employee' | 'Operations' | 'Admin';
+export type UserRole = 'Employee' | 'Operations' | 'Admin' | 'Department Head';
 
 export interface UserSession {
   name: string;
@@ -204,18 +209,51 @@ export function initializeDatabase() {
   }
 }
 
+import {
+  dbGetAssets,
+  dbSaveAssets,
+  dbGetBookings,
+  dbSaveBookings,
+  dbGetTickets,
+  dbSaveTickets,
+  dbGetLogs,
+  dbSaveLogs,
+  dbGetOrg,
+  dbSaveOrg,
+  dbGetAudits,
+  dbSaveAudits,
+  dbGetNotifications,
+  dbSaveNotifications
+} from "@/app/actions/dbActions";
+
 // Data Getters/Setters
-export function getAssets(): Asset[] { return getSavedData<Asset[]>('assets', []); }
-export function saveAssets(assets: Asset[]): void { saveData('assets', assets); }
+export async function getAssets(): Promise<Asset[]> { 
+  return await dbGetAssets(); 
+}
+export async function saveAssets(assets: Asset[]): Promise<void> { 
+  await dbSaveAssets(assets); 
+}
 
-export function getBookings(): Booking[] { return getSavedData<Booking[]>('bookings', []); }
-export function saveBookings(bookings: Booking[]): void { saveData('bookings', bookings); }
+export async function getBookings(): Promise<Booking[]> { 
+  return await dbGetBookings(); 
+}
+export async function saveBookings(bookings: Booking[]): Promise<void> { 
+  await dbSaveBookings(bookings); 
+}
 
-export function getTickets(): MaintenanceTicket[] { return getSavedData<MaintenanceTicket[]>('tickets', []); }
-export function saveTickets(tickets: MaintenanceTicket[]): void { saveData('tickets', tickets); }
+export async function getTickets(): Promise<MaintenanceTicket[]> { 
+  return await dbGetTickets(); 
+}
+export async function saveTickets(tickets: MaintenanceTicket[]): Promise<void> { 
+  await dbSaveTickets(tickets); 
+}
 
-export function getLogs(): ActivityLog[] { return getSavedData<ActivityLog[]>('logs', []); }
-export function saveLogs(logs: ActivityLog[]): void { saveData('logs', logs); }
+export async function getLogs(): Promise<ActivityLog[]> { 
+  return await dbGetLogs(); 
+}
+export async function saveLogs(logs: ActivityLog[]): Promise<void> { 
+  await dbSaveLogs(logs); 
+}
 
 export function getSession(): UserSession { return getSavedData<UserSession>('session', DEFAULT_SESSION); }
 export function saveSession(session: UserSession): void { 
@@ -242,21 +280,33 @@ export function initializeFirebaseSession(user: { email: string | null; displayN
   return savedSession;
 }
 
-export function getOrg(): OrgConfig { return getSavedData<OrgConfig>('org', DEFAULT_ORG); }
-export function saveOrg(org: OrgConfig): void { saveData('org', org); }
+export async function getOrg(): Promise<OrgConfig> { 
+  return await dbGetOrg(); 
+}
+export async function saveOrg(org: OrgConfig): Promise<void> { 
+  await dbSaveOrg(org); 
+}
 
-export function getAudits(): AuditCycle[] { return getSavedData<AuditCycle[]>('audits', []); }
-export function saveAudits(audits: AuditCycle[]): void { saveData('audits', audits); }
+export async function getAudits(): Promise<AuditCycle[]> { 
+  return await dbGetAudits(); 
+}
+export async function saveAudits(audits: AuditCycle[]): Promise<void> { 
+  await dbSaveAudits(audits); 
+}
 
-export function getNotifications(): AppNotification[] { return getSavedData<AppNotification[]>('notifications', []); }
-export function saveNotifications(notifications: AppNotification[]): void { saveData('notifications', notifications); }
+export async function getNotifications(): Promise<AppNotification[]> { 
+  return await dbGetNotifications(); 
+}
+export async function saveNotifications(notifications: AppNotification[]): Promise<void> { 
+  await dbSaveNotifications(notifications); 
+}
 
 export function getUserRole(): UserRole {
   return getSession().role;
 }
 
-export function logAction(user: string, action: string, details: string, type: ActivityLog['type'] = 'info'): void {
-  const logs = getLogs();
+export async function logAction(user: string, action: string, details: string, type: ActivityLog['type'] = 'info'): Promise<void> {
+  const logs = await getLogs();
   const newLog: ActivityLog = {
     id: `LOG-${Date.now()}`,
     timestamp: new Date().toISOString(),
@@ -265,11 +315,11 @@ export function logAction(user: string, action: string, details: string, type: A
     details,
     type
   };
-  saveLogs([newLog, ...logs].slice(0, 100));
+  await saveLogs([newLog, ...logs].slice(0, 100));
 
   // Also push a notification for alerts or successes
   if (type === 'danger' || type === 'success') {
-    const notifications = getNotifications();
+    const notifications = await getNotifications();
     const newNotif: AppNotification = {
       id: `NTF-${Date.now()}`,
       timestamp: new Date().toISOString(),
@@ -278,6 +328,6 @@ export function logAction(user: string, action: string, details: string, type: A
       read: false,
       type: type === 'danger' ? 'alert' : 'success'
     };
-    saveNotifications([newNotif, ...notifications]);
+    await saveNotifications([newNotif, ...notifications]);
   }
 }

@@ -7,6 +7,7 @@ import {
   getAudits, 
   saveAudits, 
   getAssets, 
+  saveAssets,
   getSession, 
   initializeFirebaseSession,
   logAction, 
@@ -46,18 +47,20 @@ export default function AuditPage() {
       }
     });
 
-    const loadedAudits = getAudits();
-    setAudits(loadedAudits);
-    
-    const loadedAssets = getAssets();
-    setAssets(loadedAssets);
+    (async () => {
+      const loadedAudits = await getAudits();
+      setAudits(loadedAudits);
+      
+      const loadedAssets = await getAssets();
+      setAssets(loadedAssets);
 
-    // Default select active cycle if exists
-    const active = loadedAudits.find(a => a.status === 'Active');
-    if (active) {
-      setActiveCycle(active);
-      calculateDiscrepancy(active, loadedAssets);
-    }
+      // Default select active cycle if exists
+      const active = loadedAudits.find(a => a.status === 'Active');
+      if (active) {
+        setActiveCycle(active);
+        calculateDiscrepancy(active, loadedAssets);
+      }
+    })();
     return () => unsubscribe();
   }, []);
 
@@ -90,7 +93,7 @@ export default function AuditPage() {
     setDiscrepancies({ missing, damaged });
   };
 
-  const handleStartAuditCycle = (e: React.FormEvent) => {
+  const handleStartAuditCycle = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newAuditName) return;
 
@@ -110,16 +113,16 @@ export default function AuditPage() {
     };
 
     const updated = [newCycle, ...audits];
-    saveAudits(updated);
+    await saveAudits(updated);
     setAudits(updated);
     setActiveCycle(newCycle);
     setNewAuditName('');
     calculateDiscrepancy(newCycle, assets);
 
-    logAction(session?.name || 'Admin', 'Audit Initialized', `Started new audit cycle: "${newAuditName}".`, 'success');
+    await logAction(session?.name || 'Admin', 'Audit Initialized', `Started new audit cycle: "${newAuditName}".`, 'success');
   };
 
-  const handleAuditItem = (assetId: string, verified: boolean, condition: AssetCondition, notes: string) => {
+  const handleAuditItem = async (assetId: string, verified: boolean, condition: AssetCondition, notes: string) => {
     if (!activeCycle) return;
 
     const updatedChecklist = {
@@ -133,30 +136,63 @@ export default function AuditPage() {
     };
 
     const updatedAudits = audits.map(a => a.id === activeCycle.id ? updatedCycle : a);
-    saveAudits(updatedAudits);
+    await saveAudits(updatedAudits);
     setAudits(updatedAudits);
     setActiveCycle(updatedCycle);
     calculateDiscrepancy(updatedCycle, assets);
   };
 
-  const handleCompleteAuditCycle = () => {
+  const handleCompleteAuditCycle = async () => {
     if (!activeCycle) return;
 
-    if (!window.confirm('Are you sure you want to mark this audit cycle as Completed? This locks verification records.')) return;
+    if (!window.confirm('Are you sure you want to mark this audit cycle as Completed? This locks verification records and updates missing asset statuses to "Lost".')) return;
 
     const updatedCycle: AuditCycle = {
       ...activeCycle,
       status: 'Completed'
     };
 
+    // Update missing assets status to 'Lost' and update condition for audited assets
+    const updatedAssets = assets.map(asset => {
+      const auditRecord = activeCycle.checklist[asset.id];
+      if (auditRecord) {
+        if (!auditRecord.verified) {
+          return {
+            ...asset,
+            status: 'Lost' as const,
+            notes: auditRecord.notes ? `${auditRecord.notes} (Marked Lost during audit ${activeCycle.id})` : `Marked Lost during audit ${activeCycle.id}`
+          };
+        } else {
+          return {
+            ...asset,
+            condition: auditRecord.condition,
+            notes: auditRecord.notes ? `${auditRecord.notes} (Condition checked in audit ${activeCycle.id})` : asset.notes
+          };
+        }
+      }
+      return asset;
+    });
+
+    await saveAssets(updatedAssets);
+    setAssets(updatedAssets);
+
     const updatedAudits = audits.map(a => a.id === activeCycle.id ? updatedCycle : a);
-    saveAudits(updatedAudits);
+    await saveAudits(updatedAudits);
     setAudits(updatedAudits);
     setActiveCycle(updatedCycle);
 
-    logAction(session?.name || 'Admin', 'Audit Closed', `Completed compliance audit cycle "${activeCycle.name}".`, 'info');
-    alert('Audit cycle locked and saved to historical logs.');
+    await logAction(session?.name || 'Admin', 'Audit Closed', `Completed compliance audit cycle "${activeCycle.name}". Missing assets marked as Lost.`, 'info');
+    alert('Audit cycle locked. Affected asset statuses updated in database.');
   };
+
+  if (session?.role === 'Employee' || session?.role === 'Department Head') {
+    return (
+      <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--danger)' }}>
+        <h2>Access Blocked</h2>
+        <p>You must possess Administrator or Asset Manager permissions to access the Auditing console.</p>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -179,11 +215,9 @@ export default function AuditPage() {
                   <h3 style={styles.cycleTitle}>{activeCycle.name}</h3>
                   <span style={styles.metaText}>Started: {activeCycle.startDate}</span>
                 </div>
-                {session?.role !== 'Employee' && (
-                  <button onClick={handleCompleteAuditCycle} className="btn btn-secondary" style={{ borderColor: 'var(--success)', color: 'var(--success)' }}>
-                    Complete & Lock
-                  </button>
-                )}
+                <button onClick={handleCompleteAuditCycle} className="btn btn-secondary" style={{ borderColor: 'var(--success)', color: 'var(--success)' }}>
+                  Complete & Lock
+                </button>
               </div>
 
               {/* Checklist list */}
@@ -256,24 +290,22 @@ export default function AuditPage() {
           )}
 
           {/* Start New Audit */}
-          {session?.role !== 'Employee' && (
-            <div className="glass-card">
-              <h3 style={styles.sectionTitle}>Initiate Audit Cycle</h3>
-              <form onSubmit={handleStartAuditCycle} style={styles.formRow}>
-                <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
-                  <input 
-                    type="text" 
-                    placeholder="e.g. Q3 Office Electronics Audit" 
-                    value={newAuditName} 
-                    onChange={(e) => setNewAuditName(e.target.value)} 
-                    className="form-input" 
-                    required 
-                  />
-                </div>
-                <button type="submit" className="btn btn-primary">Start Cycle</button>
-              </form>
-            </div>
-          )}
+          <div className="glass-card">
+            <h3 style={styles.sectionTitle}>Initiate Audit Cycle</h3>
+            <form onSubmit={handleStartAuditCycle} style={styles.formRow}>
+              <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
+                <input 
+                  type="text" 
+                  placeholder="e.g. Q3 Office Electronics Audit" 
+                  value={newAuditName} 
+                  onChange={(e) => setNewAuditName(e.target.value)} 
+                  className="form-input" 
+                  required 
+                />
+              </div>
+              <button type="submit" className="btn btn-primary">Start Cycle</button>
+            </form>
+          </div>
         </div>
 
         {/* Right column: Discrepancy Report */}

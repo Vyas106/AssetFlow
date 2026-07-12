@@ -29,49 +29,51 @@ export default function BookingsPage() {
 
   useEffect(() => {
     setRole(getUserRole());
-    setBookings(getBookings());
+    getBookings().then(setBookings);
     
     // Spaces and Vehicles are the typical bookable shared resources
-    const assets = getAssets().filter(a => a.category === 'Space' || a.category === 'Vehicle');
-    setBookableAssets(assets);
+    getAssets().then(loadedAssets => {
+      const assets = loadedAssets.filter(a => a.category === 'Space' || a.category === 'Vehicle');
+      setBookableAssets(assets);
+    });
   }, []);
 
-  const handleCancelBooking = (id: string) => {
+  const handleCancelBooking = async (id: string) => {
     if (!window.confirm('Are you sure you want to cancel this booking?')) return;
     const booking = bookings.find(b => b.id === id);
     const updated = bookings.filter(b => b.id !== id);
-    saveBookings(updated);
+    await saveBookings(updated);
     setBookings(updated);
-    logAction(role, 'Booking Cancellation', `Cancelled booking ${id} for ${booking?.resourceName}.`, 'warning');
+    await logAction(role, 'Booking Cancellation', `Cancelled booking ${id} for ${booking?.resourceName}.`, 'warning');
   };
 
-  const handleApprove = (id: string) => {
+  const handleApprove = async (id: string) => {
     const updated = bookings.map(b => {
       if (b.id === id) {
         return { ...b, status: 'Approved' as const };
       }
       return b;
     });
-    saveBookings(updated);
+    await saveBookings(updated);
     setBookings(updated);
     const booking = bookings.find(b => b.id === id);
-    logAction(role, 'Booking Approval', `Approved reservation request ${id} for ${booking?.resourceName}.`, 'success');
+    await logAction(role, 'Booking Approval', `Approved reservation request ${id} for ${booking?.resourceName}.`, 'success');
   };
 
-  const handleReject = (id: string) => {
+  const handleReject = async (id: string) => {
     const updated = bookings.map(b => {
       if (b.id === id) {
         return { ...b, status: 'Rejected' as const };
       }
       return b;
     });
-    saveBookings(updated);
+    await saveBookings(updated);
     setBookings(updated);
     const booking = bookings.find(b => b.id === id);
-    logAction(role, 'Booking Rejection', `Rejected reservation request ${id} for ${booking?.resourceName}.`, 'danger');
+    await logAction(role, 'Booking Rejection', `Rejected reservation request ${id} for ${booking?.resourceName}.`, 'danger');
   };
 
-  const handleSubmitBooking = (e: React.FormEvent) => {
+  const handleSubmitBooking = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!selectedAssetId || !bookingDate || !startTime || !endTime || !purpose || !applicantName || !applicantEmail) {
@@ -123,10 +125,10 @@ export default function BookingsPage() {
     };
 
     const updated = [...bookings, newBooking];
-    saveBookings(updated);
+    await saveBookings(updated);
     setBookings(updated);
     setIsFormOpen(false);
-    logAction(applicantName, 'Resource Booking Request', `Requested ${asset.name} for ${bookingDate} (${startTime} - ${endTime}).`, 'info');
+    await logAction(applicantName, 'Resource Booking Request', `Requested ${asset.name} for ${bookingDate} (${startTime} - ${endTime}).`, 'info');
   };
 
   return (

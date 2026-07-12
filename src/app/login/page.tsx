@@ -24,6 +24,50 @@ export default function LoginPage() {
     setLoading(true);
     setError('');
 
+    // Quick Login Credentials Bypass for All Roles
+    let bypassSession = null;
+    const lowerEmail = email.toLowerCase();
+
+    if ((lowerEmail === 'admin' || lowerEmail === 'admin@company.com') && password === 'admin106') {
+      bypassSession = {
+        name: 'Admin User',
+        email: 'admin@company.com',
+        role: 'Admin' as const,
+        department: 'Management'
+      };
+    } else if ((lowerEmail === 'manager' || lowerEmail === 'manager@company.com') && password === 'manager106') {
+      bypassSession = {
+        name: 'Asset Manager',
+        email: 'manager@company.com',
+        role: 'Operations' as const,
+        department: 'Operations'
+      };
+    } else if ((lowerEmail === 'head' || lowerEmail === 'head@company.com') && password === 'head106') {
+      bypassSession = {
+        name: 'Department Head',
+        email: 'head@company.com',
+        role: 'Department Head' as const,
+        department: 'Engineering'
+      };
+    } else if ((lowerEmail === 'employee' || lowerEmail === 'employee@company.com') && password === 'employee106') {
+      bypassSession = {
+        name: 'Regular Employee',
+        email: 'employee@company.com',
+        role: 'Employee' as const,
+        department: 'Engineering'
+      };
+    }
+
+    if (bypassSession) {
+      const { saveSession } = await import('@/lib/MockData');
+      saveSession(bypassSession);
+      localStorage.setItem('assetflow_mock_logged_in', 'true');
+      logAction(bypassSession.email, 'Role Login Bypass', `Successfully logged in as ${bypassSession.role} via bypass credentials.`, 'success');
+      router.push('/');
+      setLoading(false);
+      return;
+    }
+
     try {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
@@ -100,7 +144,7 @@ export default function LoginPage() {
               <div className="form-group">
                 <label className="form-label">Email Address</label>
                 <input 
-                  type="email" 
+                  type="text" 
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@company.com" 

@@ -13,6 +13,7 @@ import {
   AssetCondition,
   UserRole
 } from '@/lib/MockData';
+import { dbGetCategories } from '@/app/actions/dbActions';
 
 // Inner component that handles search params
 function AssetsContent() {
@@ -20,6 +21,7 @@ function AssetsContent() {
   const searchParams = useSearchParams();
   const [role, setRole] = useState<UserRole>('Employee');
   const [assets, setAssets] = useState<Asset[]>([]);
+  const [dbCategories, setDbCategories] = useState<string[]>([]);
   
   // Search & Filter state
   const [searchTerm, setSearchTerm] = useState('');
@@ -35,7 +37,7 @@ function AssetsContent() {
   
   // New/Edit form fields
   const [formName, setFormName] = useState('');
-  const [formCategory, setFormCategory] = useState<AssetCategory>('Hardware');
+  const [formCategory, setFormCategory] = useState<string>('Hardware');
   const [formSerial, setFormSerial] = useState('');
   const [formLocation, setFormLocation] = useState('');
   const [formCondition, setFormCondition] = useState<AssetCondition>('New');
@@ -43,13 +45,15 @@ function AssetsContent() {
   const [formAssignedTo, setFormAssignedTo] = useState('');
   const [formAssignedEmail, setFormAssignedEmail] = useState('');
   const [formNotes, setFormNotes] = useState('');
+  const [formCost, setFormCost] = useState('');
+  const [formIsBookable, setFormIsBookable] = useState(false);
 
   useEffect(() => {
     const activeRole = getUserRole();
     setRole(activeRole);
     
-    const loadedAssets = getAssets();
-    setAssets(loadedAssets);
+    getAssets().then(setAssets);
+    dbGetCategories().then(cats => setDbCategories(cats.map(c => c.name)));
     
     // Automatically trigger "New Asset" form if redirecting from dashboard with action=new
     if (searchParams.get('action') === 'new' && activeRole !== 'Employee') {
@@ -68,6 +72,8 @@ function AssetsContent() {
     setFormAssignedTo('');
     setFormAssignedEmail('');
     setFormNotes('');
+    setFormCost('');
+    setFormIsBookable(false);
     setIsFormOpen(true);
   };
 
@@ -82,21 +88,23 @@ function AssetsContent() {
     setFormAssignedTo(asset.assignedTo || '');
     setFormAssignedEmail(asset.assignedEmail || '');
     setFormNotes(asset.notes || '');
+    setFormCost(asset.acquisitionCost !== undefined ? String(asset.acquisitionCost) : '');
+    setFormIsBookable(asset.isBookable || false);
     setIsFormOpen(true);
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (!window.confirm('Are you sure you want to delete this asset from catalog?')) return;
     const updated = assets.filter(a => a.id !== id);
-    saveAssets(updated);
+    await saveAssets(updated);
     setAssets(updated);
     if (selectedAsset?.id === id) {
       setSelectedAsset(null);
     }
-    logAction(role, 'Asset Deletion', `Deleted asset ID ${id} from database.`, 'danger');
+    await logAction(role, 'Asset Deletion', `Deleted asset ID ${id} from database.`, 'danger');
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formName || !formSerial || !formLocation) {
       alert('Please fill out all required fields.');
@@ -117,19 +125,24 @@ function AssetsContent() {
             status: formStatus,
             assignedTo: formStatus === 'Assigned' ? formAssignedTo : undefined,
             assignedEmail: formStatus === 'Assigned' ? formAssignedEmail : undefined,
-            notes: formNotes
+            notes: formNotes,
+            acquisitionCost: formCost ? parseFloat(formCost) : undefined,
+            isBookable: formIsBookable
           };
         }
         return a;
       });
-      saveAssets(updated);
+      await saveAssets(updated);
       setAssets(updated);
       setSelectedAsset(updated.find(a => a.id === editingAsset.id) || null);
-      logAction(role, 'Asset Update', `Updated asset ${editingAsset.id} (${formName}).`, 'info');
+      await logAction(role, 'Asset Update', `Updated asset ${editingAsset.id} (${formName}).`, 'info');
     } else {
       // Add mode
+      const nextId = assets.length + 1001;
+      const assetTag = `AF-${String(nextId).padStart(4, '0')}`;
       const newAsset: Asset = {
-        id: `AST-${Math.floor(1000 + Math.random() * 9000)}`,
+        id: assetTag,
+        assetTag: assetTag,
         name: formName,
         category: formCategory,
         serialNumber: formSerial,
@@ -140,12 +153,14 @@ function AssetsContent() {
         assignedEmail: formStatus === 'Assigned' ? formAssignedEmail : undefined,
         purchaseDate: new Date().toISOString().split('T')[0],
         lastMaintenance: new Date().toISOString().split('T')[0],
-        notes: formNotes
+        notes: formNotes,
+        acquisitionCost: formCost ? parseFloat(formCost) : undefined,
+        isBookable: formIsBookable
       };
       const updated = [...assets, newAsset];
-      saveAssets(updated);
+      await saveAssets(updated);
       setAssets(updated);
-      logAction(role, 'Asset Creation', `Registered new asset ${newAsset.id} (${newAsset.name}).`, 'success');
+      await logAction(role, 'Asset Creation', `Registered new asset ${newAsset.id} (${newAsset.name}).`, 'success');
     }
 
     setIsFormOpen(false);
@@ -202,10 +217,9 @@ function AssetsContent() {
               className="form-select"
             >
               <option value="All">All Categories</option>
-              <option value="Hardware">Hardware</option>
-              <option value="Furniture">Furniture</option>
-              <option value="Vehicle">Vehicle</option>
-              <option value="Space">Space</option>
+              {dbCategories.map(cat => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
             </select>
           </div>
 
@@ -366,6 +380,16 @@ function AssetsContent() {
                   <span style={styles.infoLabel}>Last Audit/Maint.</span>
                   <span style={styles.infoVal}>{selectedAsset.lastMaintenance}</span>
                 </div>
+                {selectedAsset.acquisitionCost !== undefined && (
+                  <div style={styles.infoRow}>
+                    <span style={styles.infoLabel}>Acquisition Cost</span>
+                    <span style={styles.infoVal}>${selectedAsset.acquisitionCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                  </div>
+                )}
+                <div style={styles.infoRow}>
+                  <span style={styles.infoLabel}>Booking Type</span>
+                  <span style={styles.infoVal}>{selectedAsset.isBookable ? 'Shared / Bookable' : 'Direct Custody'}</span>
+                </div>
               </div>
 
               {selectedAsset.notes && (
@@ -432,13 +456,12 @@ function AssetsContent() {
                   <label className="form-label">Category *</label>
                   <select 
                     value={formCategory} 
-                    onChange={(e) => setFormCategory(e.target.value as AssetCategory)} 
+                    onChange={(e) => setFormCategory(e.target.value)} 
                     className="form-select"
                   >
-                    <option value="Hardware">Hardware</option>
-                    <option value="Furniture">Furniture</option>
-                    <option value="Vehicle">Vehicle</option>
-                    <option value="Space">Space</option>
+                    {dbCategories.map(cat => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -523,6 +546,32 @@ function AssetsContent() {
                   </div>
                 </div>
               )}
+
+              <div style={styles.formRow}>
+                <div className="form-group" style={{ flex: 1 }}>
+                  <label className="form-label">Acquisition Cost ($)</label>
+                  <input 
+                    type="number" 
+                    step="0.01"
+                    placeholder="e.g. 1299.99"
+                    value={formCost} 
+                    onChange={(e) => setFormCost(e.target.value)} 
+                    className="form-input" 
+                  />
+                </div>
+                <div className="form-group" style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1.8rem' }}>
+                  <input 
+                    type="checkbox" 
+                    id="isBookableCheckbox"
+                    checked={formIsBookable} 
+                    onChange={(e) => setFormIsBookable(e.target.checked)} 
+                    style={{ width: '20px', height: '20px', cursor: 'pointer' }}
+                  />
+                  <label htmlFor="isBookableCheckbox" className="form-label" style={{ marginBottom: 0, cursor: 'pointer' }}>
+                    Shared / Bookable Resource
+                  </label>
+                </div>
+              </div>
 
               <div className="form-group">
                 <label className="form-label">Internal notes / audit record details</label>

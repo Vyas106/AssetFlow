@@ -31,13 +31,13 @@ export default function LogsPage() {
       }
     });
 
-    setLogs(getLogs());
+    getLogs().then(setLogs);
     return () => unsubscribe();
   }, []);
 
-  const handleClearLogs = () => {
+  const handleClearLogs = async () => {
     if (!window.confirm('Are you sure you want to purge all system logs? This action is irreversible.')) return;
-    saveLogs([]);
+    await saveLogs([]);
     setLogs([]);
   };
 
