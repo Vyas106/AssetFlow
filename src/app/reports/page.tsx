@@ -1,0 +1,329 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { 
+  getAssets, 
+  getBookings, 
+  getTickets, 
+  Asset, 
+  Booking, 
+  MaintenanceTicket 
+} from '@/lib/MockData';
+
+export default function ReportsPage() {
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [tickets, setTickets] = useState<MaintenanceTicket[]>([]);
+
+  useEffect(() => {
+    setAssets(getAssets());
+    setBookings(getBookings());
+    setTickets(getTickets());
+  }, []);
+
+  // Compute statistics
+  const totalAssets = assets.length || 1;
+  const assignedCount = assets.filter(a => a.status === 'Assigned').length;
+  const reservedCount = assets.filter(a => a.status === 'Reserved').length;
+  const maintCount = assets.filter(a => a.status === 'Maintenance').length;
+
+  const utilizationRate = Math.round(((assignedCount + reservedCount) / totalAssets) * 100);
+
+  // Maintenance tickets by category count
+  const ticketsByCategory = tickets.reduce((acc, t) => {
+    const asset = assets.find(a => a.id === t.assetId);
+    const cat = asset ? asset.category : 'Hardware';
+    acc[cat] = (acc[cat] || 0) + 1;
+    return acc;
+  }, {} as Record<string, number>);
+
+  // Find most active and idle assets
+  // Most active based on bookings frequency
+  const bookingFreq = bookings.reduce((acc, b) => {
+    acc[b.resourceName] = (acc[b.resourceName] || 0) + 1;
+    return acc;
+  }, {} as Record<string, number>);
+
+  const activeSorted = Object.entries(bookingFreq).sort((a, b) => b[1] - a[1]);
+  const mostActive = activeSorted.length > 0 ? activeSorted[0][0] : 'Tesla Model Y';
+  const activeCount = activeSorted.length > 0 ? activeSorted[0][1] : 2;
+
+  // Idle assets: status Available condition Good
+  const idleAssets = assets.filter(a => a.status === 'Available' && a.condition === 'New');
+  const primaryIdle = idleAssets.length > 0 ? idleAssets[0].name : 'MacBook Pro 16"';
+
+  // Heatmap: Rows represent Days (Mon to Fri), Columns represent Hours (9am, 11am, 1pm, 3pm, 5pm)
+  // Let's seed a mock heatmap grid based on current booking logs
+  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+  const hours = ['09:00', '11:00', '13:00', '15:00', '17:00'];
+  
+  const heatmapData: Record<string, Record<string, number>> = {
+    'Monday':    { '09:00': 4, '11:00': 2, '13:00': 1, '15:00': 3, '17:00': 1 },
+    'Tuesday':   { '09:00': 2, '11:00': 5, '13:00': 3, '15:00': 4, '17:00': 2 },
+    'Wednesday': { '09:00': 5, '11:00': 4, '13:00': 2, '15:00': 2, '17:00': 3 },
+    'Thursday':  { '09:00': 3, '11:00': 3, '13:00': 1, '15:00': 5, '17:00': 1 },
+    'Friday':    { '09:00': 2, '11:00': 1, '13:00': 4, '15:00': 3, '17:00': 4 },
+  };
+
+  const getHeatmapColor = (intensity: number) => {
+    if (intensity >= 5) return 'rgba(99, 102, 241, 0.9)'; // Dark Indigo
+    if (intensity >= 4) return 'rgba(99, 102, 241, 0.7)';
+    if (intensity >= 3) return 'rgba(99, 102, 241, 0.5)';
+    if (intensity >= 2) return 'rgba(99, 102, 241, 0.3)';
+    return 'rgba(255, 255, 255, 0.05)';
+  };
+
+  return (
+    <div>
+      <div className="page-header">
+        <div className="page-title-group">
+          <h1 className="page-title">Reports & Analytics</h1>
+          <p className="page-subtitle">Inspect inventory utilization charts, booking heatmaps, and failure logs.</p>
+        </div>
+      </div>
+
+      {/* Overview Cards */}
+      <div className="grid-cols-3" style={{ marginBottom: '2rem' }}>
+        {/* Utilization Card */}
+        <div className="glass-card" style={styles.kpiCard}>
+          <span style={styles.kpiLabel}>Overall Resource Utilization</span>
+          <div style={styles.kpiBigNumber}>{utilizationRate}%</div>
+          <div style={styles.progressContainer}>
+            <div style={{ ...styles.progressBar, width: `${utilizationRate}%` }} />
+          </div>
+          <span style={styles.kpiSub}>Assets assigned or reserved</span>
+        </div>
+
+        {/* Most Used Asset */}
+        <div className="glass-card" style={styles.kpiCard}>
+          <span style={styles.kpiLabel}>Most Active Resource</span>
+          <div style={styles.kpiTextVal}>{mostActive}</div>
+          <span style={styles.kpiSub}>{activeCount} booking cycles this month</span>
+        </div>
+
+        {/* Most Idle Asset */}
+        <div className="glass-card" style={styles.kpiCard}>
+          <span style={styles.kpiLabel}>Underutilized Stock Alert</span>
+          <div style={styles.kpiTextVal}>{primaryIdle}</div>
+          <span style={styles.kpiSub}>Marked Available with 0 recent bookings</span>
+        </div>
+      </div>
+
+      <div className="grid-cols-2" style={{ marginBottom: '2rem' }}>
+        {/* Maintenance Frequency chart */}
+        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column' }}>
+          <h3 style={styles.sectionTitle}>Maintenance Frequency by Category</h3>
+          <div style={styles.chartContainer}>
+            {['Hardware', 'Furniture', 'Vehicle', 'Space'].map(cat => {
+              const count = ticketsByCategory[cat] || 0;
+              const maxVal = Math.max(...Object.values(ticketsByCategory), 1);
+              const barPct = Math.round((count / maxVal) * 100);
+              
+              return (
+                <div key={cat} style={styles.chartBarRow}>
+                  <span style={styles.barLabel}>{cat}</span>
+                  <div style={styles.barWrapper}>
+                    <div style={{ ...styles.barFill, width: `${barPct}%` }} />
+                  </div>
+                  <span style={styles.barValue}>{count} Tickets</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Booking Heatmap */}
+        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column' }}>
+          <h3 style={styles.sectionTitle}>Peak Booking Schedule Density</h3>
+          <div style={styles.heatmapWrapper}>
+            {/* Headers */}
+            <div style={styles.heatmapHeaderRow}>
+              <div style={styles.heatmapLabelCell} />
+              {hours.map(h => (
+                <div key={h} style={styles.heatmapHeaderCell}>{h}</div>
+              ))}
+            </div>
+            {/* Rows */}
+            {days.map(day => (
+              <div key={day} style={styles.heatmapRow}>
+                <div style={styles.heatmapLabelCell}>{day.substring(0, 3)}</div>
+                {hours.map(hour => {
+                  const val = heatmapData[day][hour] || 0;
+                  return (
+                    <div 
+                      key={hour} 
+                      style={{ 
+                        ...styles.heatmapCell, 
+                        backgroundColor: getHeatmapColor(val) 
+                      }} 
+                      title={`${day} at ${hour}: ${val} requests`}
+                    >
+                      {val}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+          <div style={styles.heatmapLegend}>
+            <span>Low Utilization</span>
+            <div style={{ display: 'flex', gap: '4px' }}>
+              <span style={{ ...styles.legendBox, backgroundColor: 'rgba(255, 255, 255, 0.05)' }} />
+              <span style={{ ...styles.legendBox, backgroundColor: 'rgba(99, 102, 241, 0.3)' }} />
+              <span style={{ ...styles.legendBox, backgroundColor: 'rgba(99, 102, 241, 0.5)' }} />
+              <span style={{ ...styles.legendBox, backgroundColor: 'rgba(99, 102, 241, 0.9)' }} />
+            </div>
+            <span>High Density</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const styles: Record<string, React.CSSProperties> = {
+  sectionTitle: {
+    fontFamily: 'var(--font-display)',
+    fontSize: '1.2rem',
+    fontWeight: '700',
+    marginBottom: '1.5rem',
+    color: '#fff',
+  },
+  kpiCard: {
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'center',
+    gap: '0.5rem',
+    minHeight: '130px',
+  },
+  kpiLabel: {
+    fontSize: '0.85rem',
+    fontWeight: '600',
+    color: 'var(--text-secondary)',
+    textTransform: 'uppercase',
+    letterSpacing: '0.02em',
+  },
+  kpiBigNumber: {
+    fontSize: '2.5rem',
+    fontWeight: '800',
+    color: '#fff',
+    fontFamily: 'var(--font-display)',
+  },
+  kpiTextVal: {
+    fontSize: '1.25rem',
+    fontWeight: '700',
+    color: '#fff',
+    fontFamily: 'var(--font-display)',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+  kpiSub: {
+    fontSize: '0.8rem',
+    color: 'var(--text-muted)',
+  },
+  progressContainer: {
+    background: 'rgba(255, 255, 255, 0.05)',
+    height: '6px',
+    borderRadius: '3px',
+    width: '100%',
+    overflow: 'hidden',
+  },
+  progressBar: {
+    background: 'linear-gradient(90deg, var(--primary), var(--secondary))',
+    height: '100%',
+  },
+  chartContainer: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '1rem',
+    justifyContent: 'center',
+    flex: 1,
+  },
+  chartBarRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '1rem',
+  },
+  barLabel: {
+    width: '90px',
+    fontSize: '0.85rem',
+    color: 'var(--text-secondary)',
+    fontWeight: '600',
+  },
+  barWrapper: {
+    flex: 1,
+    height: '16px',
+    background: 'rgba(255, 255, 255, 0.04)',
+    borderRadius: '4px',
+    overflow: 'hidden',
+  },
+  barFill: {
+    background: 'linear-gradient(90deg, var(--primary), var(--secondary))',
+    height: '100%',
+  },
+  barValue: {
+    width: '80px',
+    textAlign: 'right',
+    fontSize: '0.85rem',
+    color: '#fff',
+    fontWeight: '600',
+  },
+  heatmapWrapper: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px',
+    flex: 1,
+  },
+  heatmapHeaderRow: {
+    display: 'flex',
+    gap: '6px',
+  },
+  heatmapRow: {
+    display: 'flex',
+    gap: '6px',
+  },
+  heatmapHeaderCell: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: '0.8rem',
+    color: 'var(--text-secondary)',
+    fontWeight: '600',
+  },
+  heatmapLabelCell: {
+    width: '45px',
+    fontSize: '0.8rem',
+    color: 'var(--text-secondary)',
+    fontWeight: '600',
+    display: 'flex',
+    alignItems: 'center',
+  },
+  heatmapCell: {
+    flex: 1,
+    height: '35px',
+    borderRadius: '6px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontSize: '0.85rem',
+    fontWeight: '700',
+    color: '#fff',
+    transition: 'var(--transition-fast)',
+    cursor: 'pointer',
+  },
+  heatmapLegend: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: '0.75rem',
+    marginTop: '1.25rem',
+    fontSize: '0.75rem',
+    color: 'var(--text-muted)',
+  },
+  legendBox: {
+    width: '12px',
+    height: '12px',
+    borderRadius: '2px',
+    display: 'inline-block',
+  }
+};

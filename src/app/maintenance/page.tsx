@@ -1,83 +1,120 @@
 'use client';
 
-import React, { useEffect, useState, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import React, { useEffect, useState } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
 import { 
   getAssets, 
   saveAssets,
   getTickets, 
   saveTickets, 
-  getUserRole, 
+  getSession, 
+  initializeClerkSession,
   logAction,
   Asset, 
   MaintenanceTicket, 
-  UserRole 
+  UserSession 
 } from '@/lib/MockData';
 
-function MaintenanceContent() {
-  const searchParams = useSearchParams();
-  const [role, setRole] = useState<UserRole>('Employee');
+export default function MaintenanceKanban() {
+  const [session, setSession] = useState<UserSession | null>(null);
   const [tickets, setTickets] = useState<MaintenanceTicket[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
-  
-  // Modal / Form state
+
+  // Create issue form state
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedAssetId, setSelectedAssetId] = useState('');
   const [issueDescription, setIssueDescription] = useState('');
   const [priority, setPriority] = useState<'Low' | 'Medium' | 'High'>('Medium');
-  const [reporterName, setReporterName] = useState('');
 
-  // Update Ticket State
-  const [selectedTicket, setSelectedTicket] = useState<MaintenanceTicket | null>(null);
-  const [updateStatus, setUpdateStatus] = useState<'Open' | 'In Progress' | 'Resolved'>('Open');
-  const [costEstimate, setCostEstimate] = useState<number>(0);
-  const [ticketNotes, setTicketNotes] = useState('');
+  // Update ticket cost / notes state
+  const [editingTicket, setEditingTicket] = useState<MaintenanceTicket | null>(null);
+  const [costInput, setCostInput] = useState(0);
+  const [notesInput, setNotesInput] = useState('');
 
   useEffect(() => {
-    const activeRole = getUserRole();
-    setRole(activeRole);
-    setTickets(getTickets());
-    
-    const loadedAssets = getAssets();
-    setAssets(loadedAssets);
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser) {
+        const current = initializeClerkSession({
+          email: firebaseUser.email,
+          displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'User'
+        });
+        setSession(current);
+      } else {
+        setSession(null);
+      }
+    });
 
-    // If redirected from assets page with a preselected asset ID
-    const preselectedAsset = searchParams.get('report');
-    if (preselectedAsset) {
-      setSelectedAssetId(preselectedAsset);
-      setReporterName(activeRole === 'Admin' ? 'Administrator' : activeRole === 'Operations' ? 'Ops Manager' : 'Staff Member');
-      setIsFormOpen(true);
+    setTickets(getTickets());
+    setAssets(getAssets());
+    return () => unsubscribe();
+  }, []);
+
+
+  const moveTicketStatus = (ticketId: string, newStatus: MaintenanceTicket['status']) => {
+    const updatedTickets = tickets.map(t => {
+      if (t.id === ticketId) {
+        return {
+          ...t,
+          status: newStatus,
+          completionDate: newStatus === 'Resolved' ? new Date().toISOString().split('T')[0] : t.completionDate
+        };
+      }
+      return t;
+    });
+
+    saveTickets(updatedTickets);
+    setTickets(updatedTickets);
+
+    const ticket = tickets.find(t => t.id === ticketId);
+    if (!ticket) return;
+
+    if (newStatus === 'Resolved') {
+      // Revert asset back to Available in inventory
+      const updatedAssets = assets.map(a => {
+        if (a.id === ticket.assetId) {
+          return {
+            ...a,
+            status: 'Available' as const,
+            lastMaintenance: new Date().toISOString().split('T')[0]
+          };
+        }
+        return a;
+      });
+      saveAssets(updatedAssets);
+      setAssets(updatedAssets);
+      logAction(session?.name || 'Technician', 'Ticket Resolved', `Maintenance ticket ${ticket.id} resolved. ${ticket.assetName} returned to active inventory.`, 'success');
+    } else {
+      logAction(session?.name || 'Technician', 'Ticket Shift', `Moved ticket ${ticket.id} to status: ${newStatus}.`, 'info');
     }
-  }, [searchParams]);
+  };
 
   const handleCreateTicket = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedAssetId || !issueDescription || !reporterName) {
-      alert('Please fill out all required fields.');
+    if (!selectedAssetId || !issueDescription) {
+      alert('Please fill out all fields.');
       return;
     }
 
     const asset = assets.find(a => a.id === selectedAssetId);
     if (!asset) return;
 
-    // Create ticket
     const newTicket: MaintenanceTicket = {
       id: `TKT-${Math.floor(3000 + Math.random() * 7000)}`,
       assetId: selectedAssetId,
       assetName: asset.name,
-      reportedBy: reporterName,
+      reportedBy: session?.name || 'Staff Member',
       reportedDate: new Date().toISOString().split('T')[0],
       issueDescription: issueDescription,
       priority: priority,
       status: 'Open'
     };
 
-    // Update tickets
     const updatedTickets = [...tickets, newTicket];
     saveTickets(updatedTickets);
     setTickets(updatedTickets);
 
-    // Update Asset Status to "Maintenance"
+    // Set asset status to Maintenance
     const updatedAssets = assets.map(a => {
       if (a.id === selectedAssetId) {
         return { ...a, status: 'Maintenance' as const };
@@ -88,214 +125,166 @@ function MaintenanceContent() {
     setAssets(updatedAssets);
 
     setIsFormOpen(false);
+    setSelectedAssetId('');
     setIssueDescription('');
-    logAction(reporterName, 'Report Issue', `Reported fault on ${asset.name} (${selectedAssetId}) - status set to Maintenance.`, 'danger');
+    
+    logAction(session?.name || 'Staff', 'Issue Reported', `Filed maintenance ticket for ${asset.name} (${selectedAssetId}).`, 'danger');
   };
 
-  const handleUpdateTicket = (e: React.FormEvent) => {
+  const handleSaveLogs = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedTicket) return;
+    if (!editingTicket) return;
 
-    const updatedTickets = tickets.map(t => {
-      if (t.id === selectedTicket.id) {
+    const updated = tickets.map(t => {
+      if (t.id === editingTicket.id) {
         return {
           ...t,
-          status: updateStatus,
-          costEstimate: costEstimate || undefined,
-          notes: ticketNotes,
-          completionDate: updateStatus === 'Resolved' ? new Date().toISOString().split('T')[0] : undefined
+          costEstimate: costInput,
+          notes: notesInput
         };
       }
       return t;
     });
-    saveTickets(updatedTickets);
-    setTickets(updatedTickets);
 
-    // If resolved, return the asset status back to "Available"
-    if (updateStatus === 'Resolved') {
-      const updatedAssets = assets.map(a => {
-        if (a.id === selectedTicket.assetId) {
-          return { ...a, status: 'Available' as const, lastMaintenance: new Date().toISOString().split('T')[0] };
-        }
-        return a;
-      });
-      saveAssets(updatedAssets);
-      setAssets(updatedAssets);
-      logAction(role, 'Issue Resolved', `Maintenance ticket ${selectedTicket.id} resolved. Asset ${selectedTicket.assetId} returned to Available catalog.`, 'success');
-    } else {
-      logAction(role, 'Ticket Update', `Maintenance ticket ${selectedTicket.id} updated to status "${updateStatus}".`, 'info');
-    }
-
-    setSelectedTicket(null);
+    saveTickets(updated);
+    setTickets(updated);
+    setEditingTicket(null);
+    logAction(session?.name || 'Admin', 'Ticket Updates Logged', `Logged cost estimate ($${costInput}) for maintenance ticket ${editingTicket.id}.`, 'info');
   };
+
+  const openLogModal = (ticket: MaintenanceTicket) => {
+    setEditingTicket(ticket);
+    setCostInput(ticket.costEstimate || 0);
+    setNotesInput(ticket.notes || '');
+  };
+
+  // Filter columns
+  const openTickets = tickets.filter(t => t.status === 'Open');
+  const inProgressTickets = tickets.filter(t => t.status === 'In Progress');
+  const resolvedTickets = tickets.filter(t => t.status === 'Resolved');
 
   return (
     <div>
       <div className="page-header">
         <div className="page-title-group">
-          <h1 className="page-title">Maintenance Tickets</h1>
-          <p className="page-subtitle">File fault reports, track repair progress, and log lifecycle audit costs.</p>
+          <h1 className="page-title">Maintenance Workflow Kanban</h1>
+          <p className="page-subtitle">File repair requests and manage technician lifecycle columns.</p>
         </div>
-        <button onClick={() => {
-          setSelectedAssetId('');
-          setReporterName(role === 'Admin' ? 'Administrator' : role === 'Operations' ? 'Ops Manager' : 'Staff Member');
-          setIsFormOpen(true);
-        }} className="btn btn-danger">
+        <button onClick={() => setIsFormOpen(true)} className="btn btn-danger">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
             <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
           </svg>
-          Report Fault
+          File Fault Report
         </button>
       </div>
 
-      <div style={styles.layoutSplit}>
-        {/* Ticket List */}
-        <div className="glass-card" style={styles.listCard}>
-          <div className="table-container">
-            <table className="custom-table">
-              <thead>
-                <tr>
-                  <th>Ticket ID</th>
-                  <th>Asset Target</th>
-                  <th>Description</th>
-                  <th>Reported By</th>
-                  <th>Priority</th>
-                  <th>Status</th>
-                  <th style={{ textAlign: 'right' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {tickets.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-                      No active maintenance tickets logged.
-                    </td>
-                  </tr>
-                ) : (
-                  tickets.map((ticket) => (
-                    <tr 
-                      key={ticket.id}
-                      onClick={() => {
-                        if (role !== 'Employee') {
-                          setSelectedTicket(ticket);
-                          setUpdateStatus(ticket.status);
-                          setCostEstimate(ticket.costEstimate || 0);
-                          setTicketNotes(ticket.notes || '');
-                        }
-                      }}
-                      style={{ cursor: role !== 'Employee' ? 'pointer' : 'default', background: selectedTicket?.id === ticket.id ? 'rgba(255,255,255,0.03)' : 'transparent' }}
-                    >
-                      <td style={{ fontWeight: '700', color: 'var(--danger)' }}>{ticket.id}</td>
-                      <td>
-                        <div style={styles.tableNameCell}>
-                          <span style={styles.tableName}>{ticket.assetName}</span>
-                          <span style={styles.tableSub}>ID: {ticket.assetId}</span>
-                        </div>
-                      </td>
-                      <td>
-                        <p style={{ maxWidth: '300px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: '0.9rem' }}>
-                          {ticket.issueDescription}
-                        </p>
-                      </td>
-                      <td>
-                        <div style={styles.tableNameCell}>
-                          <span style={styles.tableName}>{ticket.reportedBy}</span>
-                          <span style={styles.tableSub}>On {ticket.reportedDate}</span>
-                        </div>
-                      </td>
-                      <td>
-                        <span className={`badge ${
-                          ticket.priority === 'High' ? 'badge-danger' : 
-                          ticket.priority === 'Medium' ? 'badge-warning' : 'badge-info'
-                        }`}>
-                          {ticket.priority}
-                        </span>
-                      </td>
-                      <td>
-                        <span className={`badge ${
-                          ticket.status === 'Resolved' ? 'badge-success' : 
-                          ticket.status === 'In Progress' ? 'badge-warning' : 'badge-danger'
-                        }`}>
-                          {ticket.status}
-                        </span>
-                      </td>
-                      <td style={{ textAlign: 'right' }}>
-                        {role !== 'Employee' ? (
-                          <span style={{ fontSize: '0.85rem', color: 'var(--primary)', fontWeight: '600' }}>Manage</span>
-                        ) : (
-                          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Locked</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))
+      {/* Kanban Board Layout */}
+      <div style={styles.board}>
+        {/* COLUMN: OPEN */}
+        <div style={styles.column}>
+          <div style={{ ...styles.columnHeader, borderTopColor: 'var(--danger)' }}>
+            <span style={styles.columnTitle}>Awaiting Diagnostic</span>
+            <span style={styles.columnBadge}>{openTickets.length}</span>
+          </div>
+          <div style={styles.cardContainer}>
+            {openTickets.map(ticket => (
+              <div key={ticket.id} className="glass-card" style={styles.ticketCard}>
+                <div style={styles.ticketMeta}>
+                  <span style={{ color: 'var(--danger)', fontWeight: '700' }}>{ticket.id}</span>
+                  <span className={`badge ${ticket.priority === 'High' ? 'badge-danger' : ticket.priority === 'Medium' ? 'badge-warning' : 'badge-info'}`}>
+                    {ticket.priority}
+                  </span>
+                </div>
+                <strong style={styles.ticketName}>{ticket.assetName}</strong>
+                <p style={styles.ticketDesc}>{ticket.issueDescription}</p>
+                <div style={styles.ticketReporter}>
+                  <span>Reported by: <strong>{ticket.reportedBy}</strong></span>
+                  <span>Date: {ticket.reportedDate}</span>
+                </div>
+                
+                {session?.role !== 'Employee' && (
+                  <div style={styles.cardActions}>
+                    <button onClick={() => openLogModal(ticket)} style={styles.logBtn}>Log Maint.</button>
+                    <button onClick={() => moveTicketStatus(ticket.id, 'In Progress')} style={styles.actionBtn}>
+                      Start Repair
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <polyline points="9 18 15 12 9 6" />
+                      </svg>
+                    </button>
+                  </div>
                 )}
-              </tbody>
-            </table>
+              </div>
+            ))}
           </div>
         </div>
 
-        {/* Update Ticket Sidebar Panel (Admin/Operations) */}
-        {role !== 'Employee' && (
-          <div className="glass-card" style={styles.updateCard}>
-            {selectedTicket ? (
-              <form onSubmit={handleUpdateTicket} style={styles.form}>
-                <div style={styles.detailHeader}>
-                  <span style={{ ...styles.detailCategory, color: 'var(--danger)' }}>Update Ticket Logs</span>
-                  <h3 style={styles.detailName}>{selectedTicket.id}</h3>
-                  <span style={styles.tableSub}>{selectedTicket.assetName} ({selectedTicket.assetId})</span>
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Update Ticket Status</label>
-                  <select 
-                    value={updateStatus} 
-                    onChange={(e) => setUpdateStatus(e.target.value as any)} 
-                    className="form-select"
-                  >
-                    <option value="Open">Open (Awaiting Technician)</option>
-                    <option value="In Progress">In Progress (Diagnostics)</option>
-                    <option value="Resolved">Resolved (Back to Catalog)</option>
-                  </select>
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Repair Cost Estimate ($)</label>
-                  <input 
-                    type="number" 
-                    value={costEstimate} 
-                    onChange={(e) => setCostEstimate(parseInt(e.target.value, 10))} 
-                    className="form-input" 
-                    placeholder="e.g. 150" 
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Resolution details / Technician notes</label>
-                  <textarea 
-                    value={ticketNotes} 
-                    onChange={(e) => setTicketNotes(e.target.value)} 
-                    className="form-textarea" 
-                    placeholder="Describe parts replaced or notes on failure diagnostics..."
-                  />
-                </div>
-
-                <button type="submit" className="btn btn-primary" style={{ width: '100%', marginTop: '0.5rem' }}>
-                  Apply Record Update
-                </button>
-              </form>
-            ) : (
-              <div style={styles.emptyDetail}>
-                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" strokeWidth="1.5">
-                  <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-                </svg>
-                <p>Select any ticket from the records log list to update repair details, log technician notes, or mark resolved.</p>
-              </div>
-            )}
+        {/* COLUMN: IN PROGRESS */}
+        <div style={styles.column}>
+          <div style={{ ...styles.columnHeader, borderTopColor: 'var(--warning)' }}>
+            <span style={styles.columnTitle}>Under Active Repair</span>
+            <span style={styles.columnBadge}>{inProgressTickets.length}</span>
           </div>
-        )}
+          <div style={styles.cardContainer}>
+            {inProgressTickets.map(ticket => (
+              <div key={ticket.id} className="glass-card" style={styles.ticketCard}>
+                <div style={styles.ticketMeta}>
+                  <span style={{ color: 'var(--warning)', fontWeight: '700' }}>{ticket.id}</span>
+                  <span className={`badge ${ticket.priority === 'High' ? 'badge-danger' : ticket.priority === 'Medium' ? 'badge-warning' : 'badge-info'}`}>
+                    {ticket.priority}
+                  </span>
+                </div>
+                <strong style={styles.ticketName}>{ticket.assetName}</strong>
+                <p style={styles.ticketDesc}>{ticket.issueDescription}</p>
+                {ticket.costEstimate !== undefined && (
+                  <span style={styles.costTag}>Cost Est: ${ticket.costEstimate}</span>
+                )}
+                <div style={styles.ticketReporter}>
+                  <span>Reported by: <strong>{ticket.reportedBy}</strong></span>
+                  <span>Date: {ticket.reportedDate}</span>
+                </div>
+                
+                {session?.role !== 'Employee' && (
+                  <div style={styles.cardActions}>
+                    <button onClick={() => openLogModal(ticket)} style={styles.logBtn}>Log Maint.</button>
+                    <button onClick={() => moveTicketStatus(ticket.id, 'Resolved')} style={styles.actionBtn}>
+                      Mark Resolved
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* COLUMN: RESOLVED */}
+        <div style={styles.column}>
+          <div style={{ ...styles.columnHeader, borderTopColor: 'var(--success)' }}>
+            <span style={styles.columnTitle}>Completed & Restored</span>
+            <span style={styles.columnBadge}>{resolvedTickets.length}</span>
+          </div>
+          <div style={styles.cardContainer}>
+            {resolvedTickets.map(ticket => (
+              <div key={ticket.id} className="glass-card" style={{ ...styles.ticketCard, opacity: 0.85 }}>
+                <div style={styles.ticketMeta}>
+                  <span style={{ color: 'var(--success)', fontWeight: '700' }}>{ticket.id}</span>
+                  <span className="badge badge-success">Resolved</span>
+                </div>
+                <strong style={styles.ticketName}>{ticket.assetName}</strong>
+                <p style={styles.ticketDesc}>{ticket.issueDescription}</p>
+                <div style={styles.ticketReporter}>
+                  <span>Resolved Cost: <strong>${ticket.costEstimate || 0}</strong></span>
+                  <span>Completed: {ticket.completionDate}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
-      {/* Report Issue Modal Overlay */}
+      {/* Report Modal */}
       {isFormOpen && (
         <div style={styles.modalOverlay}>
           <div className="glass-card" style={styles.modalContent}>
@@ -317,7 +306,7 @@ function MaintenanceContent() {
                   className="form-select"
                   required
                 >
-                  <option value="">-- Choose asset from catalog --</option>
+                  <option value="">-- Choose asset from inventory --</option>
                   {assets.filter(a => a.status !== 'Maintenance').map(asset => (
                     <option key={asset.id} value={asset.id}>
                       [{asset.id}] {asset.name} - {asset.location}
@@ -326,38 +315,25 @@ function MaintenanceContent() {
                 </select>
               </div>
 
-              <div style={styles.formRow}>
-                <div className="form-group" style={{ flex: 1 }}>
-                  <label className="form-label">Reported By *</label>
-                  <input 
-                    type="text" 
-                    value={reporterName} 
-                    onChange={(e) => setReporterName(e.target.value)} 
-                    placeholder="Enter name"
-                    className="form-input" 
-                    required 
-                  />
-                </div>
-                <div className="form-group" style={{ width: '180px' }}>
-                  <label className="form-label">Ticket Priority *</label>
-                  <select 
-                    value={priority} 
-                    onChange={(e) => setPriority(e.target.value as any)} 
-                    className="form-select"
-                  >
-                    <option value="Low">Low</option>
-                    <option value="Medium">Medium</option>
-                    <option value="High">High</option>
-                  </select>
-                </div>
+              <div className="form-group">
+                <label className="form-label">Ticket Priority *</label>
+                <select 
+                  value={priority} 
+                  onChange={(e) => setPriority(e.target.value as any)} 
+                  className="form-select"
+                >
+                  <option value="Low">Low</option>
+                  <option value="Medium">Medium</option>
+                  <option value="High">High</option>
+                </select>
               </div>
 
               <div className="form-group">
-                <label className="form-label">Issue Details & Diagnostic Symptoms *</label>
+                <label className="form-label">Issue Details & Symptoms *</label>
                 <textarea 
                   value={issueDescription} 
                   onChange={(e) => setIssueDescription(e.target.value)} 
-                  placeholder="Please describe what is broken, error messages displayed, battery swelling, structural cracks, etc."
+                  placeholder="Describe failure details..."
                   className="form-textarea"
                   required
                 />
@@ -375,74 +351,173 @@ function MaintenanceContent() {
           </div>
         </div>
       )}
+
+      {/* Editing Maintenance Logs Modal */}
+      {editingTicket && (
+        <div style={styles.modalOverlay}>
+          <div className="glass-card" style={styles.modalContent}>
+            <div style={styles.modalHeader}>
+              <h3>Log Maintenance Parameters: {editingTicket.id}</h3>
+              <button onClick={() => setEditingTicket(null)} style={styles.modalCloseBtn}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveLogs} style={styles.form}>
+              <div className="form-group">
+                <label className="form-label">Repair Cost Estimate ($) *</label>
+                <input 
+                  type="number" 
+                  value={costInput} 
+                  onChange={(e) => setCostInput(parseInt(e.target.value, 10))} 
+                  className="form-input" 
+                  min={0}
+                  required 
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Technician Diagnostic Notes</label>
+                <textarea 
+                  value={notesInput} 
+                  onChange={(e) => setNotesInput(e.target.value)} 
+                  placeholder="Parts replaced, calibration stats, testing notes..."
+                  className="form-textarea"
+                />
+              </div>
+
+              <div style={styles.modalActions}>
+                <button type="button" onClick={() => setEditingTicket(null)} className="btn btn-secondary">
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary">
+                  Save Logs
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-export default function MaintenancePage() {
-  return (
-    <Suspense fallback={<div style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '3rem' }}>Loading Ticket Panel...</div>}>
-      <MaintenanceContent />
-    </Suspense>
-  );
-}
-
 const styles: Record<string, React.CSSProperties> = {
-  layoutSplit: {
+  board: {
     display: 'grid',
-    gridTemplateColumns: '2fr 1fr',
+    gridTemplateColumns: 'repeat(3, 1fr)',
     gap: '1.5rem',
     alignItems: 'start',
+    minHeight: '600px',
   },
-  listCard: {
+  column: {
+    background: 'rgba(255, 255, 255, 0.02)',
+    border: '1px solid var(--border-glass)',
+    borderRadius: '16px',
     padding: '1.25rem',
-  },
-  updateCard: {
-    padding: '1.5rem',
-    position: 'sticky',
-    top: '90px',
-  },
-  tableNameCell: {
     display: 'flex',
     flexDirection: 'column',
+    gap: '1rem',
+    minHeight: '550px',
   },
-  tableName: {
-    fontWeight: '600',
+  columnHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderTop: '3px solid',
+    paddingTop: '0.75rem',
+  },
+  columnTitle: {
+    fontFamily: 'var(--font-display)',
+    fontWeight: '700',
+    fontSize: '1rem',
     color: '#fff',
   },
-  tableSub: {
+  columnBadge: {
+    background: 'rgba(255, 255, 255, 0.05)',
+    border: '1px solid var(--border-glass)',
+    padding: '0.15rem 0.5rem',
+    borderRadius: '4px',
+    fontSize: '0.8rem',
+    color: 'var(--text-secondary)',
+    fontWeight: '600',
+  },
+  cardContainer: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '1rem',
+    overflowY: 'auto',
+    maxHeight: '500px',
+  },
+  ticketCard: {
+    padding: '1rem',
+    background: 'rgba(18, 16, 35, 0.8)',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.6rem',
+  },
+  ticketMeta: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    fontSize: '0.8rem',
+  },
+  ticketName: {
+    color: '#fff',
+    fontSize: '0.95rem',
+  },
+  ticketDesc: {
+    fontSize: '0.85rem',
+    color: 'var(--text-secondary)',
+    lineHeight: '1.35',
+  },
+  ticketReporter: {
+    display: 'flex',
+    justifyContent: 'space-between',
     fontSize: '0.75rem',
     color: 'var(--text-muted)',
+    borderTop: '1px solid rgba(255,255,255,0.03)',
+    paddingTop: '0.5rem',
   },
-  detailHeader: {
-    display: 'flex',
-    flexDirection: 'column',
-    borderBottom: '1px solid var(--border-glass)',
-    paddingBottom: '1rem',
-    marginBottom: '1rem',
-  },
-  detailCategory: {
+  costTag: {
     fontSize: '0.8rem',
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: '0.05em',
+    fontWeight: '600',
+    color: 'var(--primary)',
+    background: 'var(--primary-glow)',
+    padding: '0.2rem 0.5rem',
+    borderRadius: '4px',
+    alignSelf: 'flex-start',
   },
-  detailName: {
-    fontSize: '1.4rem',
-    fontWeight: '700',
-    color: '#fff',
-    margin: '0.25rem 0',
-  },
-  emptyDetail: {
+  cardActions: {
     display: 'flex',
-    flexDirection: 'column',
+    justifyContent: 'space-between',
+    gap: '0.5rem',
+    marginTop: '0.25rem',
+  },
+  logBtn: {
+    background: 'transparent',
+    border: '1px solid var(--border-glass)',
+    borderRadius: '6px',
+    color: 'var(--text-secondary)',
+    fontSize: '0.75rem',
+    fontWeight: '600',
+    padding: '0.35rem 0.6rem',
+    cursor: 'pointer',
+  },
+  actionBtn: {
+    background: 'rgba(255, 255, 255, 0.05)',
+    border: '1px solid var(--border-glass)',
+    borderRadius: '6px',
+    color: '#fff',
+    fontSize: '0.75rem',
+    fontWeight: '600',
+    padding: '0.35rem 0.6rem',
+    cursor: 'pointer',
+    display: 'inline-flex',
     alignItems: 'center',
-    justifyContent: 'center',
-    textAlign: 'center',
-    padding: '3rem 1.5rem',
-    color: 'var(--text-muted)',
-    gap: '1rem',
-    fontSize: '0.9rem',
+    gap: '0.25rem',
   },
   modalOverlay: {
     position: 'fixed',
@@ -460,9 +535,8 @@ const styles: Record<string, React.CSSProperties> = {
   },
   modalContent: {
     width: '100%',
-    maxWidth: '600px',
+    maxWidth: '550px',
     padding: '2rem',
-    boxShadow: '0 20px 50px rgba(0, 0, 0, 0.7)',
   },
   modalHeader: {
     display: 'flex',
@@ -482,10 +556,6 @@ const styles: Record<string, React.CSSProperties> = {
   form: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '1.5rem',
-  },
-  formRow: {
-    display: 'flex',
     gap: '1rem',
   },
   modalActions: {
