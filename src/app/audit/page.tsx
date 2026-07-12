@@ -8,7 +8,7 @@ import {
   saveAudits, 
   getAssets, 
   getSession, 
-  initializeClerkSession,
+  initializeFirebaseSession,
   logAction, 
   AuditCycle, 
   Asset, 
@@ -36,7 +36,7 @@ export default function AuditPage() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       if (firebaseUser) {
-        const current = initializeClerkSession({
+        const current = initializeFirebaseSession({
           email: firebaseUser.email,
           displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'User'
         });

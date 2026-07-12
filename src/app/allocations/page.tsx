@@ -8,7 +8,7 @@ import {
   saveAssets, 
   getOrg, 
   getSession, 
-  initializeClerkSession,
+  initializeFirebaseSession,
   logAction, 
   Asset, 
   UserSession 
@@ -32,7 +32,7 @@ export default function AllocationsPage() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       if (firebaseUser) {
-        const current = initializeClerkSession({
+        const current = initializeFirebaseSession({
           email: firebaseUser.email,
           displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'User'
         });

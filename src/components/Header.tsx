@@ -11,7 +11,7 @@ import {
   getNotifications, 
   saveNotifications, 
   initializeDatabase,
-  initializeClerkSession,
+  initializeFirebaseSession,
   AppNotification, 
   UserSession 
 } from '@/lib/MockData';
@@ -30,7 +30,7 @@ export default function Header() {
     // Listen to Firebase Auth state
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       if (firebaseUser) {
-        const currentSession = initializeClerkSession({
+        const currentSession = initializeFirebaseSession({
           email: firebaseUser.email,
           displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'User'
         });

@@ -226,10 +226,10 @@ export function saveSession(session: UserSession): void {
   }
 }
 
-export function initializeClerkSession(clerkUser: any): UserSession {
-  if (!clerkUser) return DEFAULT_SESSION;
-  const email = clerkUser.primaryEmailAddress?.emailAddress || clerkUser.email || 'user@company.com';
-  const name = clerkUser.fullName || clerkUser.username || clerkUser.displayName || email.split('@')[0];
+export function initializeFirebaseSession(user: { email: string | null; displayName?: string | null }): UserSession {
+  if (!user) return DEFAULT_SESSION;
+  const email = user.email || 'user@company.com';
+  const name = user.displayName || email.split('@')[0];
   
   const savedSession = getSavedData<UserSession>(`session_${email}`, {
     name,

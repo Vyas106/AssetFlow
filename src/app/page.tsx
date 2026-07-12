@@ -6,7 +6,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { 
   initializeDatabase, 
-  initializeClerkSession,
+  initializeFirebaseSession,
   getSession,
   getAssets, 
   getBookings, 
@@ -34,7 +34,7 @@ export default function Home() {
         setIsSignedIn(true);
         setUser(firebaseUser);
         initializeDatabase();
-        initializeClerkSession({
+        initializeFirebaseSession({
           email: firebaseUser.email,
           displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'User'
         });

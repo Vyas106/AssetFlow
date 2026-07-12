@@ -7,7 +7,7 @@ import {
   getLogs, 
   saveLogs, 
   getSession, 
-  initializeClerkSession,
+  initializeFirebaseSession,
   ActivityLog, 
   UserSession 
 } from '@/lib/MockData';
@@ -21,7 +21,7 @@ export default function LogsPage() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       if (firebaseUser) {
-        const current = initializeClerkSession({
+        const current = initializeFirebaseSession({
           email: firebaseUser.email,
           displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'User'
         });

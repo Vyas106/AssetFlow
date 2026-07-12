@@ -34,8 +34,8 @@ export default function RegisterPage() {
         displayName: name
       });
       
-      const { initializeClerkSession } = await import('@/lib/MockData');
-      initializeClerkSession({
+      const { initializeFirebaseSession } = await import('@/lib/MockData');
+      initializeFirebaseSession({
         email: email,
         displayName: name
       });

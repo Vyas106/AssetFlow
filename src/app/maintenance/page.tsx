@@ -9,7 +9,7 @@ import {
   getTickets, 
   saveTickets, 
   getSession, 
-  initializeClerkSession,
+  initializeFirebaseSession,
   logAction,
   Asset, 
   MaintenanceTicket, 
@@ -35,7 +35,7 @@ export default function MaintenanceKanban() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       if (firebaseUser) {
-        const current = initializeClerkSession({
+        const current = initializeFirebaseSession({
           email: firebaseUser.email,
           displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'User'
         });
